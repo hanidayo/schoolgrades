@@ -229,7 +229,7 @@ function renderView() {
   const bName = bases.find(b => b[0] === UI.vBasis)[1];
   const RK = rankFor(t, R, UI.vBasis);
   const cols = [['hb', '학번'], ['name', '이름'], ...cfg.areas.map(a => ['a:' + a.id, `${a.name}<br><small class="muted">${fmt(a.max)}</small>`]), ['perf', `수행 합계<br><small class="muted">${fmt(cfg.areas.reduce((x, a) => x + (+a.max || 0), 0))}</small>`],
-    ...cfg.exams.map(x => ['ex:' + x.key, `${x.name}<br><small class="muted">${fmt(x.max)}</small>`]), ['total', '학기말<br>환산'], ['abs', '예상<br>성취도'], ['rank', `석차<br><small class="muted">${esc(bName)}</small>`], ['rel', `석차등급<br><small class="muted">${esc(bName)} ⌄</small>`]];
+    ...cfg.exams.map(x => ['ex:' + x.key, `${x.name}<br><small class="muted">${fmt(x.max)}</small>`]), ['total', '학기말<br>환산'], ['abs', '예상<br>성취도'], ['rank', `석차<br><small class="muted">${esc(bName)}</small>`], ['rel', `석차등급<br><small class="muted">${esc(bName)}</small>`]];
   const val = (r, k) => {
     if (k === 'hb') return +r.hb; if (k === 'name') return sname(r.sid); if (k === 'perf') return r.areas.some(a => a.score != null) ? r.perfSum : null;
     if (k === 'total' || k === 'abs') return r.complete ? r.total : null;
@@ -253,24 +253,23 @@ function renderView() {
     if (k.startsWith('ex:')) { const x = r.exams.find(e => e.key === k.slice(3)); const sc = (t.scores[r.sid] || {})['ex.' + x.key]; return x.raw != null ? fmt(x.raw) : (sc ? `<span class="warn">${esc(sc)}</span>` : ''); }
     const v = val(r, k); return v == null ? '' : fmt(v);
   };
-  const avg = (k) => { const xs = list.map(r => val(r, k)).filter(x => typeof x === 'number'); return xs.length ? fmt(xs.reduce((a, b) => a + b, 0) / xs.length, 1) : ''; };
+  const allR = Object.values(R), clsR = UI.vCls === 'all' ? null : allR.filter(r => r.cls === +UI.vCls);
+  const avg = (k, arr) => { const xs = arr.map(r => val(r, k)).filter(x => typeof x === 'number'); return xs.length ? fmt(xs.reduce((a, b) => a + b, 0) / xs.length, 1) : ''; };
   const arrow = (c) => k !== c ? '' : `<span class="sarr ${isAsc ? 'asc' : 'desc'}" title="${isAsc ? '오름차순' : '내림차순'}">${isAsc ? '▲' : '▼'}</span>`;
-  const showCuts = k === 'rel' || k === 'rank';
   const unit = UI.vBasis === 'total' ? '점(환산)' : '점';
-  const cutsHtml = showCuts ? `<section class="clay panel cutbox"><div class="row between"><div class="row"><h3 style="margin:0">등급 기준</h3>
-      <div class="seg dent">${bases.map(([v, n]) => `<button data-basis="${v}" class="${UI.vBasis === v ? 'on' : ''}">${esc(n)}</button>`).join('')}</div></div>
+  const cutsHtml = `<section class="clay panel cutbox"><div class="row between"><div class="row"><h3 style="margin:0">등급 기준</h3>
+      <div class="seg dent">${bases.map(([v, n]) => `<button data-basis="${v}" class="${UI.vBasis === v ? 'on' : ''}">${esc(n)}</button>`).join('')}</div>
+      ${RK.N ? '' : `<span class="warn b">${esc(bName)} 점수가 입력된 학생이 없습니다.</span>`}</div>
       <span class="note">대상 ${RK.N}명${RK.avg != null ? ` · 평균 ${fmt(RK.avg, 1)}` : ''} · 명단 전체(모든 반) 기준${UI.vBasis === 'total' ? '' : ' · 참고용 (실제 등급은 학기말 환산으로 정해짐)'}</span></div>
-      ${RK.N ? `<div class="cuts">${RK.cuts.map(c => `<div class="cut g${c.g}"><b>${c.g}등급</b><span class="cv">${c.min == null ? '–' : `${fmt(c.min, 2)} ${unit} 이상`}</span><small>${c.n}명${c.max != null ? ` · 최고 ${fmt(c.max, 2)}` : ''}</small></div>`).join('')}</div>`
-        : `<p class="note">${esc(bName)} 점수가 입력된 학생이 없습니다.</p>`}</section>` : '';
+      <div class="cuts">${RK.cuts.map(c => `<div class="cut g${c.g}${RK.N ? '' : ' empty'}"><b>${c.g}등급</b><span class="cv">${c.min == null ? '–' : `${fmt(c.min, 2)} ${unit} 이상`}</span><small>${c.n}명${c.max != null ? ` · 최고 ${fmt(c.max, 2)}` : ''}</small></div>`).join('')}</div></section>`;
   m.innerHTML = pageHead('전체 성적 조회', `<div class="search" style="width:220px"><input id="vq" placeholder="학번·이름 찾기" value="${esc(UI.vQ)}" autocomplete="off"></div>
-      <div class="seg dent">${[['all', '전체'], ...cls.map(c => [String(c), c + '반'])].map(([v, n]) => `<button data-vc="${v}" class="${String(UI.vCls) === v ? 'on' : ''}">${n}</button>`).join('')}</div>`, `${list.length}명 · 제목을 누르면 정렬, 다시 누르면 반대로 · 석차등급을 누르면 등급 기준(학기말·시험별) 선택 · 이름을 누르면 학생별 조회`)
+      <div class="seg dent">${[['all', '전체'], ...cls.map(c => [String(c), c + '반'])].map(([v, n]) => `<button data-vc="${v}" class="${String(UI.vCls) === v ? 'on' : ''}">${n}</button>`).join('')}</div>`, `${list.length}명 · 제목을 누르면 정렬, 다시 누르면 반대로 · 위 [등급 기준]에서 학기말·시험별 등급을 고를 수 있음 · 이름을 누르면 학생별 조회`)
     + cutsHtml
     + `<div class="clay stwrap"><table class="stbl"><thead><tr>${cols.map(([c, n]) => `<th data-sort="${c}" class="${k === c ? 'on' : ''}"><span class="thl">${n}</span>${arrow(c)}</th>`).join('')}</tr></thead>
       <tbody>${list.map(r => `<tr>${cols.map(([c]) => `<td class="${c === 'name' ? 'nm' : ''}">${cell(r, c)}</td>`).join('')}</tr>`).join('')}</tbody>
-      <tfoot><tr>${cols.map(([c], i) => `<td>${i === 0 ? '평균' : ['hb', 'name', 'abs', 'rank', 'rel'].includes(c) ? '' : avg(c === 'total' ? 'total' : c)}</td>`).join('')}</tr></tfoot></table></div>`;
+      <tfoot>${(clsR ? [[`${UI.vCls}반 평균`, clsR], ['전체 평균', allR]] : [['전체 평균', allR]]).map(([lb, arr]) => `<tr>${cols.map(([c], i) => `<td>${i === 0 ? '' : i === 1 ? lb : ['hb', 'name', 'abs', 'rank', 'rel'].includes(c) ? '' : avg(c, arr)}</td>`).join('')}</tr>`).join('')}</tfoot></table></div>`;
   $$('[data-sort]').forEach(th => th.onclick = (ev) => {
     const c = th.dataset.sort;
-    if (c === 'rel') { basisMenu(th, bases); return; }
     if (UI.vSort === c) UI.vDir = -UI.vDir; else { UI.vSort = c; UI.vDir = 1; } renderView();
   });
   $$('[data-basis]').forEach(b => b.onclick = () => { UI.vBasis = b.dataset.basis; renderView(); });
@@ -278,21 +277,6 @@ function renderView() {
   $$('[data-go]').forEach(b => b.onclick = () => { UI.sid = b.dataset.go; UI.tab = 'counsel'; renderApp(); });
   const q = $('#vq'); q.oninput = () => { UI.vQ = q.value.trim(); const pos = q.selectionStart; renderView(); const nq = $('#vq'); nq.focus(); nq.setSelectionRange(pos, pos); };
 }
-function basisMenu(th, bases) {
-  document.querySelectorAll('.bmenu').forEach(x => x.remove());
-  const r = th.getBoundingClientRect(); const mnu = document.createElement('div'); mnu.className = 'clay bmenu';
-  mnu.style.top = (r.bottom + 6) + 'px'; mnu.style.left = Math.max(10, Math.min(window.innerWidth - 230, r.right - 220)) + 'px';
-  const sortedRel = UI.vSort === 'rel';
-  mnu.innerHTML = `<div class="note b" style="padding:4px 10px 6px">석차등급 기준</div>${bases.map(([v, n]) => `<button data-b="${v}" class="${UI.vBasis === v ? 'on' : ''}">${esc(n)}${UI.vBasis === v ? ' ✓' : ''}</button>`).join('')}
-    ${sortedRel ? '<div class="sep"></div><button data-flip>정렬 방향 바꾸기</button>' : ''}`;
-  document.body.appendChild(mnu);
-  const close = () => { mnu.remove(); document.removeEventListener('mousedown', out, true); };
-  const out = (e) => { if (!mnu.contains(e.target)) close(); };
-  setTimeout(() => document.addEventListener('mousedown', out, true), 0);
-  mnu.querySelectorAll('[data-b]').forEach(b => b.onclick = () => { UI.vBasis = b.dataset.b; if (UI.vSort !== 'rel') { UI.vSort = 'rel'; UI.vDir = 1; } close(); renderView(); });
-  const f = mnu.querySelector('[data-flip]'); if (f) f.onclick = () => { UI.vDir = -UI.vDir; close(); renderView(); };
-}
-
 /* ======================= 학생별 조회 (상담 대시보드) ======================= */
 function counselExtra(t, R, sid, live) {
   const st = DB.students[sid]; const memos = [...st.memos].sort((a, b) => b.date.localeCompare(a.date));
