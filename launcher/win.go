@@ -65,3 +65,53 @@ func openURL(u string) { exec.Command("rundll32", "url.dll,FileProtocolHandler",
 func hideWindow(cmd *exec.Cmd) {
 	cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true, CreationFlags: 0x08000000}
 }
+
+/* ---------- DPAPI: 윈도우 계정에 묶어 암호화 ---------- */
+type dataBlob struct {
+	cbData uint32
+	pbData *byte
+}
+
+var (
+	crypt32       = syscall.NewLazyDLL("crypt32.dll")
+	kernel32      = syscall.NewLazyDLL("kernel32.dll")
+	procProtect   = crypt32.NewProc("CryptProtectData")
+	procUnprotect = crypt32.NewProc("CryptUnprotectData")
+	procLocalFree = kernel32.NewProc("LocalFree")
+	dpEntropy     = []byte("schoolgrades-local-v1")
+)
+
+func blobOf(b []byte) *dataBlob {
+	if len(b) == 0 {
+		return &dataBlob{}
+	}
+	return &dataBlob{cbData: uint32(len(b)), pbData: &b[0]}
+}
+
+func blobBytes(d *dataBlob) []byte {
+	out := make([]byte, d.cbData)
+	copy(out, unsafe.Slice(d.pbData, d.cbData))
+	return out
+}
+
+func dpapiProtect(b []byte) ([]byte, error) {
+	var out dataBlob
+	r, _, err := procProtect.Call(uintptr(unsafe.Pointer(blobOf(b))), 0, uintptr(unsafe.Pointer(blobOf(dpEntropy))), 0, 0, 0x1, uintptr(unsafe.Pointer(&out)))
+	if r == 0 {
+		return nil, err
+	}
+	defer procLocalFree.Call(uintptr(unsafe.Pointer(out.pbData)))
+	return blobBytes(&out), nil
+}
+
+func dpapiUnprotect(b []byte) ([]byte, error) {
+	var out dataBlob
+	r, _, err := procUnprotect.Call(uintptr(unsafe.Pointer(blobOf(b))), 0, uintptr(unsafe.Pointer(blobOf(dpEntropy))), 0, 0, 0x1, uintptr(unsafe.Pointer(&out)))
+	if r == 0 {
+		return nil, err
+	}
+	defer procLocalFree.Call(uintptr(unsafe.Pointer(out.pbData)))
+	return blobBytes(&out), nil
+}
+
+const dpapiAvailable = true

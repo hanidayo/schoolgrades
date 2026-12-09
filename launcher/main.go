@@ -5,6 +5,7 @@ import (
 	_ "embed"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net"
@@ -117,6 +118,31 @@ func writeAtomic(path string, data []byte) error {
 	return os.Rename(tmp, path)
 }
 
+const dpHeader = "SGDPAPI1"
+
+// 비밀번호 없이 저장되는 자료(enc:false)는 윈도우 계정(DPAPI)으로 암호화해 저장한다
+func sealForDisk(b []byte) []byte {
+	if !dpapiAvailable || !strings.HasPrefix(strings.TrimSpace(string(b[:min(len(b), 40)])), `{"enc":false`) {
+		return b
+	}
+	p, err := dpapiProtect(b)
+	if err != nil {
+		return b
+	}
+	return append([]byte(dpHeader), p...)
+}
+
+func openFromDisk(b []byte) ([]byte, error) {
+	if len(b) >= len(dpHeader) && string(b[:len(dpHeader)]) == dpHeader {
+		p, err := dpapiUnprotect(b[len(dpHeader):])
+		if err != nil {
+			return nil, errors.New("이 자료는 다른 컴퓨터나 다른 윈도우 계정에서 만든 것이라 열 수 없습니다. 원래 컴퓨터에서 [설정 → 데이터 → 백업 파일 내려받기]로 옮겨 주세요")
+		}
+		return p, nil
+	}
+	return b, nil
+}
+
 func backup(data []byte) {
 	name := filepath.Join(backupDir, "scorecheck_"+time.Now().Format("2006-01-02")+".dat")
 	os.WriteFile(name, data, 0o600)
@@ -189,11 +215,16 @@ func main() {
 		w.Write([]byte("ok"))
 	}))
 	mux.HandleFunc("/api/load", guard(func(w http.ResponseWriter, r *http.Request) {
-		b, err := os.ReadFile(dataFile)
+		raw, err := os.ReadFile(dataFile)
 		if os.IsNotExist(err) {
 			w.WriteHeader(200)
 			return
 		}
+		if err != nil {
+			http.Error(w, err.Error(), 500)
+			return
+		}
+		b, err := openFromDisk(raw)
 		if err != nil {
 			http.Error(w, err.Error(), 500)
 			return
@@ -213,11 +244,12 @@ func main() {
 		}
 		mu.Lock()
 		defer mu.Unlock()
-		if err := writeAtomic(dataFile, b); err != nil {
+		sealed := sealForDisk(b)
+		if err := writeAtomic(dataFile, sealed); err != nil {
 			http.Error(w, "저장 실패: "+err.Error(), 500)
 			return
 		}
-		backup(b)
+		backup(sealed)
 		w.Write([]byte("ok"))
 	}))
 	mux.HandleFunc("/api/file", guard(func(w http.ResponseWriter, r *http.Request) {
