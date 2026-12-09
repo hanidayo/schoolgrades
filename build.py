@@ -42,5 +42,4 @@ mob = f'''<!DOCTYPE html>
 </body></html>'''
 (ROOT / 'docs' / 'm').mkdir(parents=True, exist_ok=True)
 (ROOT / 'docs' / 'm' / 'index.html').write_text(mob, encoding='utf-8')
-(ROOT / 'docs' / 'index.html').write_text('<!DOCTYPE html><meta charset="utf-8"><meta http-equiv="refresh" content="0;url=m/"><title>성적 확인</title>', encoding='utf-8')
 print('docs/m/index.html', len(mob))

@@ -184,12 +184,15 @@ function cloudGuide() {
   modal(`<h2>클라우드 연결 등록 방법</h2>
   <h3>구글 드라이브</h3><ol class="guide">
     <li><b>console.cloud.google.com</b> 접속 → 위쪽 프로젝트 선택 → <b>새 프로젝트</b> (이름 예: 성적확인)</li>
-    <li><b>API 및 서비스 → 라이브러리</b>에서 <b>Google Drive API</b> 검색 → <b>사용</b></li>
-    <li><b>Google 인증 플랫폼(OAuth 동의 화면)</b> → 시작하기: 앱 이름·이메일 입력, 대상 <b>외부</b></li>
-    <li><b>대상</b> 메뉴에서 <b>앱 게시 → 프로덕션으로 푸시</b> (테스트 상태로 두면 7일마다 다시 연결해야 합니다. 이 프로그램은 '이 앱이 만든 파일만' 다루는 권한이라 검토 없이 게시됩니다)</li>
-    <li><b>클라이언트 → 클라이언트 만들기</b> → 유형 <b>데스크톱 앱</b> → 만들어진 <b>클라이언트 ID</b>와 <b>보안 비밀번호</b>를 이 화면에 붙여 넣기</li>
-    <li><b>API 및 서비스 → 사용자 인증 정보 → 사용자 인증 정보 만들기 → API 키</b> → 키 수정에서<br>· 애플리케이션 제한: <b>웹사이트</b>, <code>https://hanidayo.github.io/*</code><br>· API 제한: <b>Google Drive API</b>만 → 키를 이 화면에 붙여 넣기</li>
-    <li><b>[연결]</b> → 브라우저에서 로그인 → '확인되지 않은 앱' 안내가 나오면 <b>고급 → (앱 이름)으로 이동</b> → 허용</li></ol>
+    <li>위쪽 검색창에서 <b>Google Drive API</b> 검색 → <b>사용</b></li>
+    <li>왼쪽 메뉴(☰) → <b>Google 인증 플랫폼</b> → <b>시작하기</b>: 앱 이름, 사용자 지원 이메일 → 대상 <b>외부</b> → 연락처 이메일 → 동의 → <b>만들기</b></li>
+    <li><b>대상</b> → 테스트 사용자 <b>Add users</b> → 본인 Gmail 주소 추가 → 저장</li>
+    <li><b>클라이언트</b> → <b>클라이언트 만들기</b> → 애플리케이션 유형 <b>데스크톱 앱</b> → 만들기 → 나오는 <b>클라이언트 ID</b>와 <b>클라이언트 보안 비밀번호</b>를 이 화면에 붙여 넣기 (보안 비밀번호는 이때만 보이니 바로 복사)</li>
+    <li>왼쪽 메뉴(☰) → <b>API 및 서비스 → 사용자 인증 정보</b> → <b>+ 사용자 인증 정보 만들기 → API 키</b> → 만들어진 키의 <b>수정</b>에서<br>· 애플리케이션 제한: <b>웹사이트</b> → 항목 추가 <code>https://hanidayo.github.io/*</code><br>· API 제한: <b>키 제한</b> → <b>Google Drive API</b>만 체크 → 저장 → 키를 이 화면에 붙여 넣기</li>
+    <li><b>[연결]</b> → 브라우저에서 본인 계정으로 로그인 → 'Google에서 확인하지 않은 앱' 안내가 나오면 <b>계속</b> (또는 고급 → 이동) → 허용</li></ol>
+  <p class="note"><b>'테스트 중' 상태에서는 7일마다 [연결]을 다시 눌러야 합니다.</b> 이를 없애려면 <b>브랜딩</b>에서 아래를 채우고 저장한 뒤 <b>대상 → 앱 게시</b>를 누르세요. 홈페이지·개인정보처리방침 주소가 없으면 [앱 게시]가 회색으로 막힙니다.<br>
+  · 앱 홈페이지: <code>https://hanidayo.github.io/schoolgrades/</code><br>· 개인정보처리방침: <code>https://hanidayo.github.io/schoolgrades/privacy.html</code><br>· 승인된 도메인: <code>hanidayo.github.io</code><br>
+  게시 후에도 로그인할 때 '확인하지 않은 앱' 안내는 계속 나올 수 있지만, 본인만 쓰는 데는 문제가 없습니다.</p>
   <h3>원드라이브</h3><ol class="guide">
     <li><b>entra.microsoft.com</b> (또는 portal.azure.com) → <b>앱 등록 → 새 등록</b></li>
     <li>지원되는 계정 유형: <b>모든 조직 디렉터리의 계정 및 개인 Microsoft 계정</b></li>
