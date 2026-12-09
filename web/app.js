@@ -262,15 +262,15 @@ function renderView() {
   const den = isExam && DB.settings.denMode === 'all' ? t.roster.length : AC.N;
   const missing = isExam ? t.roster.length - AC.N : 0;
   const pc = (n) => den ? `${fmt(n / den * 100, 1)}%` : '–';
-  const cc = AC.cut;
-  const achCards = ['A', 'B', 'C', 'D', 'E'].map(g => `<div class="ac ac-${g}${AC.N ? '' : ' empty'}"><div class="ah2"><b class="h">${g}</b><small>${g === 'E' ? `${fmt(cc.D)} 미만` : `${fmt(cc[g])} 이상`}</small></div><div class="ap h">${pc(AC.counts[g])}</div><div class="an2">${AC.counts[g]}명</div></div>`).join('')
-    + (AC.minOn ? `<div class="ac ac-min${AC.N ? '' : ' empty'}"><div class="ah2"><b class="h">I</b><small>${fmt(AC.minPct)}% 미만</small></div><div class="ap h">${pc(AC.under)}</div><div class="an2">${AC.under}명</div></div>` : '');
+  const cc = AC.cut; const bMax = isExam ? (cfg.exams.find(x => 'ex:' + x.key === UI.vBasis) || { max: 100 }).max : 100; const pctOf = (v) => r6(v / bMax * 100);
+  const achCards = ['A', 'B', 'C', 'D', 'E'].map(g => `<div class="ac ac-${g}${AC.N ? '' : ' empty'}"><div class="ah2"><b>${g}</b><small>${g === 'E' ? `${fmt(cc.D)} 미만` : `${fmt(cc[g])} 이상`}</small></div><div class="ap h">${pc(AC.counts[g])}</div><div class="an2">${AC.counts[g]}명</div></div>`).join('')
+    + (AC.minOn ? `<div class="ac ac-min${AC.N ? '' : ' empty'}"><div class="ah2"><b>I</b><small>${fmt(AC.minPct)}% 미만</small></div><div class="ap h">${pc(AC.under)}</div><div class="an2">${AC.under}명</div></div>` : '');
   const denSeg = isExam ? `<div class="seg dent small-seg" title="성취도 비율의 분모">${[['taken', '응시자 기준'], ['all', '수강자 전체 기준']].map(([v, n]) => `<button data-den="${v}" class="${(DB.settings.denMode || 'taken') === v ? 'on' : ''}">${n}</button>`).join('')}</div>` : '';
   const cutsHtml = `<section class="clay panel cutbox"><div class="row between"><div class="row"><h3 style="margin:0">등급 기준</h3>
       <div class="seg dent">${bases.map(([v, n]) => `<button data-basis="${v}" class="${UI.vBasis === v ? 'on' : ''}">${esc(n)}</button>`).join('')}</div>${denSeg}
       ${RK.N ? '' : `<span class="warn b">${esc(bName)} 점수가 입력된 학생이 없습니다.</span>`}</div>
       <span class="note">대상 ${RK.N}명${isExam ? ` / 수강자 ${t.roster.length}명${missing > 0 ? ` (미응시·미입력 ${missing}명)` : ''}` : ''}${RK.avg != null ? ` · 평균 ${fmt(RK.avg, 1)}` : ''}${isExam ? ' · 참고용' : ''}</span></div>
-      <div class="cutgrid"><div><div class="sub-h">석차등급 컷</div><div class="cuts">${RK.cuts.map(c => `<div class="cut g${c.g}${RK.N ? '' : ' empty'}"><b>${c.g}등급</b><span class="cv">${c.min == null ? '–' : fmt(c.min, 2)}</span><small>${c.n}명</small></div>`).join('')}</div></div>
+      <div class="cutgrid" style="grid-template-columns:minmax(0,5fr) minmax(0,${AC.minOn ? 6 : 5}fr)"><div><div class="sub-h">석차등급 컷</div><div class="achs" style="grid-template-columns:repeat(5,minmax(0,1fr))">${RK.cuts.map(c => `<div class="ac g${c.g}${RK.N ? '' : ' empty'}"><div class="ah2"><b>${c.g}등급</b></div><div class="ap h">${c.min == null ? '–' : fmt(c.min, 2)}</div><div class="an2">${c.n}명</div></div>`).join('')}</div></div>
       <div><div class="sub-h">성취도 비율 <small>${isExam ? (DB.settings.denMode === 'all' ? '수강자 전체 대비' : '응시자 대비') + ' · ' : ''}[설정]에서 ${esc(bName)} 분할점수 변경</small></div><div class="achs" style="grid-template-columns:repeat(${AC.minOn ? 6 : 5},minmax(0,1fr))">${achCards}</div></div></div></section>`;
   m.innerHTML = pageHead('전체 성적 조회', `<div class="search" style="width:220px"><input id="vq" placeholder="학번·이름 찾기" value="${esc(UI.vQ)}" autocomplete="off"></div>
       <div class="seg dent">${[['all', '전체'], ...cls.map(c => [String(c), c + '반'])].map(([v, n]) => `<button data-vc="${v}" class="${String(UI.vCls) === v ? 'on' : ''}">${n}</button>`).join('')}</div>`, `${list.length}명 · 제목을 누르면 정렬, 다시 누르면 반대로 · 위 [등급 기준]에서 학기말·시험별 등급을 고를 수 있음 · 이름을 누르면 학생별 조회`)
