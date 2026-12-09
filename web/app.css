@@ -184,3 +184,7 @@ table.stbl tfoot td:nth-child(2){text-align:left;white-space:nowrap}
 .ac-min{background:#fff;border:2px dashed #E5383B;color:#8A1C1F}.ac-min .ah2 b{font-size:12.5px}
 .ac.empty,.cut.empty{opacity:.55}
 .ac-min .ah2{flex-direction:column;align-items:flex-start;gap:0}.ac-min .ah2 b{white-space:nowrap;font-size:12px}
+.ac .ap{font-size:24px;font-weight:400;line-height:1.15;margin-top:2px}
+.ac .an2{font-size:12px;color:inherit;opacity:.85}
+.ac-min .ah2{flex-direction:row;align-items:baseline;gap:6px}.ac-min .ah2 b.h{font-size:20px}
+.small-seg button{padding:7px 12px;font-size:13px}

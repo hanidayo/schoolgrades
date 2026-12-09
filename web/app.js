@@ -258,16 +258,20 @@ function renderView() {
   const avg = (k, arr) => { const xs = arr.map(r => val(r, k)).filter(x => typeof x === 'number'); return xs.length ? fmt(xs.reduce((a, b) => a + b, 0) / xs.length, 1) : ''; };
   const arrow = (c) => k !== c ? '' : `<span class="sarr ${isAsc ? 'asc' : 'desc'}" title="${isAsc ? '오름차순' : '내림차순'}">${isAsc ? '▲' : '▼'}</span>`;
   const unit = UI.vBasis === 'total' ? '점(환산)' : '점';
-  const pc = (n) => AC.N ? `${fmt(n / AC.N * 100, 1)}%` : '–';
+  const isExam = UI.vBasis !== 'total';
+  const den = isExam && DB.settings.denMode === 'all' ? t.roster.length : AC.N;
+  const missing = isExam ? t.roster.length - AC.N : 0;
+  const pc = (n) => den ? `${fmt(n / den * 100, 1)}%` : '–';
   const cc = AC.cut;
-  const achCards = ['A', 'B', 'C', 'D', 'E'].map((g, i) => `<div class="ac ac-${g}${AC.N ? '' : ' empty'}"><div class="ah2"><b class="h">${g}</b><small>${g === 'E' ? `${fmt(cc.D)} 미만` : `${fmt(cc[g])} 이상`}</small></div><div class="an2"><span class="h">${AC.counts[g]}</span>명</div><div class="ap">${pc(AC.counts[g])}</div></div>`).join('')
-    + (AC.minOn ? `<div class="ac ac-min${AC.N ? '' : ' empty'}"><div class="ah2"><b>최소성취 미도달</b><small>성취율 ${fmt(AC.minPct)}% 미만</small></div><div class="an2"><span class="h">${AC.under}</span>명</div><div class="ap">${pc(AC.under)}</div></div>` : '');
+  const achCards = ['A', 'B', 'C', 'D', 'E'].map(g => `<div class="ac ac-${g}${AC.N ? '' : ' empty'}"><div class="ah2"><b class="h">${g}</b><small>${g === 'E' ? `${fmt(cc.D)} 미만` : `${fmt(cc[g])} 이상`}</small></div><div class="ap h">${pc(AC.counts[g])}</div><div class="an2">${AC.counts[g]}명</div></div>`).join('')
+    + (AC.minOn ? `<div class="ac ac-min${AC.N ? '' : ' empty'}"><div class="ah2"><b class="h">I</b><small>${fmt(AC.minPct)}% 미만</small></div><div class="ap h">${pc(AC.under)}</div><div class="an2">${AC.under}명</div></div>` : '');
+  const denSeg = isExam ? `<div class="seg dent small-seg" title="성취도 비율의 분모">${[['taken', '응시자 기준'], ['all', '수강자 전체 기준']].map(([v, n]) => `<button data-den="${v}" class="${(DB.settings.denMode || 'taken') === v ? 'on' : ''}">${n}</button>`).join('')}</div>` : '';
   const cutsHtml = `<section class="clay panel cutbox"><div class="row between"><div class="row"><h3 style="margin:0">등급 기준</h3>
-      <div class="seg dent">${bases.map(([v, n]) => `<button data-basis="${v}" class="${UI.vBasis === v ? 'on' : ''}">${esc(n)}</button>`).join('')}</div>
+      <div class="seg dent">${bases.map(([v, n]) => `<button data-basis="${v}" class="${UI.vBasis === v ? 'on' : ''}">${esc(n)}</button>`).join('')}</div>${denSeg}
       ${RK.N ? '' : `<span class="warn b">${esc(bName)} 점수가 입력된 학생이 없습니다.</span>`}</div>
-      <span class="note">대상 ${RK.N}명${RK.avg != null ? ` · 평균 ${fmt(RK.avg, 1)}` : ''} · 명단 전체(모든 반) 기준${UI.vBasis === 'total' ? '' : ' · 참고용'}</span></div>
-      <div class="cutgrid"><div><div class="sub-h">석차등급 컷</div><div class="cuts">${RK.cuts.map(c => `<div class="cut g${c.g}${RK.N ? '' : ' empty'}"><b>${c.g}등급</b><span class="cv">${c.min == null ? '–' : fmt(c.min, 2)}</span><small>${c.min == null ? '' : '이상 · '}${c.n}명</small></div>`).join('')}</div></div>
-      <div><div class="sub-h">성취도 비율 <small>분할점수 A ${fmt(cc.A)} · B ${fmt(cc.B)} · C ${fmt(cc.C)} · D ${fmt(cc.D)} — [설정]에서 ${esc(bName)} 분할점수 변경</small></div><div class="achs" style="grid-template-columns:repeat(${AC.minOn ? 6 : 5},minmax(0,1fr))">${achCards}</div></div></div></section>`;
+      <span class="note">대상 ${RK.N}명${isExam ? ` / 수강자 ${t.roster.length}명${missing > 0 ? ` (미응시·미입력 ${missing}명)` : ''}` : ''}${RK.avg != null ? ` · 평균 ${fmt(RK.avg, 1)}` : ''}${isExam ? ' · 참고용' : ''}</span></div>
+      <div class="cutgrid"><div><div class="sub-h">석차등급 컷</div><div class="cuts">${RK.cuts.map(c => `<div class="cut g${c.g}${RK.N ? '' : ' empty'}"><b>${c.g}등급</b><span class="cv">${c.min == null ? '–' : fmt(c.min, 2)}</span><small>${c.n}명</small></div>`).join('')}</div></div>
+      <div><div class="sub-h">성취도 비율 <small>${isExam ? (DB.settings.denMode === 'all' ? '수강자 전체 대비' : '응시자 대비') + ' · ' : ''}[설정]에서 ${esc(bName)} 분할점수 변경</small></div><div class="achs" style="grid-template-columns:repeat(${AC.minOn ? 6 : 5},minmax(0,1fr))">${achCards}</div></div></div></section>`;
   m.innerHTML = pageHead('전체 성적 조회', `<div class="search" style="width:220px"><input id="vq" placeholder="학번·이름 찾기" value="${esc(UI.vQ)}" autocomplete="off"></div>
       <div class="seg dent">${[['all', '전체'], ...cls.map(c => [String(c), c + '반'])].map(([v, n]) => `<button data-vc="${v}" class="${String(UI.vCls) === v ? 'on' : ''}">${n}</button>`).join('')}</div>`, `${list.length}명 · 제목을 누르면 정렬, 다시 누르면 반대로 · 위 [등급 기준]에서 학기말·시험별 등급을 고를 수 있음 · 이름을 누르면 학생별 조회`)
     + cutsHtml
@@ -279,6 +283,7 @@ function renderView() {
     if (UI.vSort === c) UI.vDir = -UI.vDir; else { UI.vSort = c; UI.vDir = 1; } renderView();
   });
   $$('[data-basis]').forEach(b => b.onclick = () => { UI.vBasis = b.dataset.basis; renderView(); });
+  $$('[data-den]').forEach(b => b.onclick = () => { DB.settings.denMode = b.dataset.den; save(); renderView(); });
   $$('[data-vc]').forEach(b => b.onclick = () => { UI.vCls = b.dataset.vc; renderView(); });
   $$('[data-go]').forEach(b => b.onclick = () => { UI.sid = b.dataset.go; UI.tab = 'counsel'; renderApp(); });
   const q = $('#vq'); q.oninput = () => { UI.vQ = q.value.trim(); const pos = q.selectionStart; renderView(); const nq = $('#vq'); nq.focus(); nq.setSelectionRange(pos, pos); };
