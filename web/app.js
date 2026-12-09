@@ -1,6 +1,6 @@
 /* ===== 교사용 앱 ===== */
 const LS = 'scorecheck.v1';
-const APP_VERSION = '1.1', APP_REPO = 'hanidayo/schoolgrades', APP_AUTHOR = 'hanidayo';
+const APP_VERSION = '1.2', APP_REPO = 'hanidayo/schoolgrades', APP_AUTHOR = 'hanidayo';
 let UPDATE = null;
 const API = (() => { try { return location.protocol.startsWith('http') ? new URLSearchParams(location.search).get('t') : null; } catch (e) { return null; } })();
 let DB = null, KEY = null, SALT = null;
@@ -88,7 +88,7 @@ function migrate() {
     const c = t.config;
     c.round = Object.assign({}, d.round, c.round || {}); c.student = Object.assign({ show: {}, seconds: 60 }, d.student, c.student || {});
     c.student.show = c.student.show || {};
-    c.cutoffs = c.cutoffs || d.cutoffs; c.rankCuts = c.rankCuts || d.rankCuts; c.seteukContext = c.seteukContext || '';
+    c.cutoffs = c.cutoffs || d.cutoffs; c.cutoffsExam = c.cutoffsExam || {}; c.exams.forEach(x => { if (!c.cutoffsExam[x.key]) c.cutoffsExam[x.key] = Object.assign({}, c.cutoffs); }); c.minLevel = Object.assign({ on: false, pct: 40 }, c.minLevel || {}); c.rankCuts = c.rankCuts || d.rankCuts; c.seteukContext = c.seteukContext || '';
     t.scores = t.scores || {}; t.roster = t.roster || []; t.seteuk = t.seteuk || {};
   });
   if (!DB.terms.find(t => t.id === DB.currentTermId)) DB.currentTermId = DB.terms[0].id;
@@ -227,18 +227,19 @@ function renderView() {
   const R = computeTerm(t), cls = classesOf(t);
   const bases = rankBasisList(cfg); if (!bases.some(b => b[0] === UI.vBasis)) UI.vBasis = 'total';
   const bName = bases.find(b => b[0] === UI.vBasis)[1];
-  const RK = rankFor(t, R, UI.vBasis);
+  const RK = rankFor(t, R, UI.vBasis), AC = achFor(t, R, UI.vBasis);
   const cols = [['hb', '학번'], ['name', '이름'], ...cfg.areas.map(a => ['a:' + a.id, `${a.name}<br><small class="muted">${fmt(a.max)}</small>`]), ['perf', `수행 합계<br><small class="muted">${fmt(cfg.areas.reduce((x, a) => x + (+a.max || 0), 0))}</small>`],
-    ...cfg.exams.map(x => ['ex:' + x.key, `${x.name}<br><small class="muted">${fmt(x.max)}</small>`]), ['total', '학기말<br>환산'], ['abs', '예상<br>성취도'], ['rank', `석차<br><small class="muted">${esc(bName)}</small>`], ['rel', `석차등급<br><small class="muted">${esc(bName)}</small>`]];
+    ...cfg.exams.map(x => ['ex:' + x.key, `${x.name}<br><small class="muted">${fmt(x.max)}</small>`]), ['total', '학기말<br>환산'], ['abs', `성취도<br><small class="muted">${esc(bName)}</small>`], ['rank', `석차<br><small class="muted">${esc(bName)}</small>`], ['rel', `석차등급<br><small class="muted">${esc(bName)}</small>`]];
   const val = (r, k) => {
     if (k === 'hb') return +r.hb; if (k === 'name') return sname(r.sid); if (k === 'perf') return r.areas.some(a => a.score != null) ? r.perfSum : null;
-    if (k === 'total' || k === 'abs') return r.complete ? r.total : null;
+    if (k === 'total') return r.complete ? r.total : null;
+    if (k === 'abs') { const g = AC.map[r.sid]; return g ? 'ABCDE'.indexOf(g) : null; }
     if (k === 'rank' || k === 'rel') { const x = RK.map[r.sid]; return x ? x.rank : null; }
     if (k.startsWith('a:')) { const a = r.areas.find(x => x.id === k.slice(2)); return a ? a.score : null; }
     if (k.startsWith('ex:')) { const x = r.exams.find(e => e.key === k.slice(3)); return x ? x.raw : null; }
   };
   let list = Object.values(R).filter(r => (UI.vCls === 'all' || r.cls === +UI.vCls) && (!UI.vQ || r.hb.includes(UI.vQ) || sname(r.sid).includes(UI.vQ)));
-  const k = UI.vSort, dir = UI.vDir, desc = ['perf', 'total', 'abs'].includes(k) || k.startsWith('a:') || k.startsWith('ex:');
+  const k = UI.vSort, dir = UI.vDir, desc = ['perf', 'total'].includes(k) || k.startsWith('a:') || k.startsWith('ex:');
   list.sort((p, q) => { const a = val(p, k), b = val(q, k); if (a == null && b == null) return +p.hb - +q.hb; if (a == null) return 1; if (b == null) return -1;
     const c = typeof a === 'string' ? a.localeCompare(b, 'ko') : a - b; return (desc ? -c : c) * dir || +p.hb - +q.hb; });
   // 화면에 보이는 순서가 커지는 쪽(오름차순)인지: 점수류는 큰 값이 위(내림)가 기본, 석차는 1등이 위(오름)가 기본
@@ -246,7 +247,7 @@ function renderView() {
   const cell = (r, k) => {
     if (k === 'hb') return r.hb;
     if (k === 'name') return `<button data-go="${r.sid}">${esc(sname(r.sid))}</button>`;
-    if (k === 'abs') return r.abs ? `<span class="tag ${r.abs}">${r.abs}</span>` : (r.any ? '<span class="tag">미확정</span>' : '');
+    if (k === 'abs') { const g = AC.map[r.sid]; return g ? `<span class="tag ${g}">${g}</span>` : (r.any ? '<span class="tag">미확정</span>' : ''); }
     if (k === 'total') return r.complete ? fmt(r.totalR, cfg.round.decimals) : (r.any ? `<span class="muted">${fmt(r.total, 1)}</span>` : '');
     if (k === 'rank') { const x = RK.map[r.sid]; return x ? `${x.rank}<small class="muted">/${x.N}</small>` : ''; }
     if (k === 'rel') { const x = RK.map[r.sid]; return x ? `<span class="gtag g${x.rel}">${x.rel}</span>` : ''; }
@@ -257,11 +258,16 @@ function renderView() {
   const avg = (k, arr) => { const xs = arr.map(r => val(r, k)).filter(x => typeof x === 'number'); return xs.length ? fmt(xs.reduce((a, b) => a + b, 0) / xs.length, 1) : ''; };
   const arrow = (c) => k !== c ? '' : `<span class="sarr ${isAsc ? 'asc' : 'desc'}" title="${isAsc ? '오름차순' : '내림차순'}">${isAsc ? '▲' : '▼'}</span>`;
   const unit = UI.vBasis === 'total' ? '점(환산)' : '점';
+  const pc = (n) => AC.N ? `${fmt(n / AC.N * 100, 1)}%` : '–';
+  const cc = AC.cut;
+  const achCards = ['A', 'B', 'C', 'D', 'E'].map((g, i) => `<div class="ac ac-${g}${AC.N ? '' : ' empty'}"><div class="ah2"><b class="h">${g}</b><small>${g === 'E' ? `${fmt(cc.D)} 미만` : `${fmt(cc[g])} 이상`}</small></div><div class="an2"><span class="h">${AC.counts[g]}</span>명</div><div class="ap">${pc(AC.counts[g])}</div></div>`).join('')
+    + (AC.minOn ? `<div class="ac ac-min${AC.N ? '' : ' empty'}"><div class="ah2"><b>최소성취 미도달</b><small>성취율 ${fmt(AC.minPct)}% 미만</small></div><div class="an2"><span class="h">${AC.under}</span>명</div><div class="ap">${pc(AC.under)}</div></div>` : '');
   const cutsHtml = `<section class="clay panel cutbox"><div class="row between"><div class="row"><h3 style="margin:0">등급 기준</h3>
       <div class="seg dent">${bases.map(([v, n]) => `<button data-basis="${v}" class="${UI.vBasis === v ? 'on' : ''}">${esc(n)}</button>`).join('')}</div>
       ${RK.N ? '' : `<span class="warn b">${esc(bName)} 점수가 입력된 학생이 없습니다.</span>`}</div>
-      <span class="note">대상 ${RK.N}명${RK.avg != null ? ` · 평균 ${fmt(RK.avg, 1)}` : ''} · 명단 전체(모든 반) 기준${UI.vBasis === 'total' ? '' : ' · 참고용 (실제 등급은 학기말 환산으로 정해짐)'}</span></div>
-      <div class="cuts">${RK.cuts.map(c => `<div class="cut g${c.g}${RK.N ? '' : ' empty'}"><b>${c.g}등급</b><span class="cv">${c.min == null ? '–' : `${fmt(c.min, 2)} ${unit} 이상`}</span><small>${c.n}명${c.max != null ? ` · 최고 ${fmt(c.max, 2)}` : ''}</small></div>`).join('')}</div></section>`;
+      <span class="note">대상 ${RK.N}명${RK.avg != null ? ` · 평균 ${fmt(RK.avg, 1)}` : ''} · 명단 전체(모든 반) 기준${UI.vBasis === 'total' ? '' : ' · 참고용'}</span></div>
+      <div class="cutgrid"><div><div class="sub-h">석차등급 컷</div><div class="cuts">${RK.cuts.map(c => `<div class="cut g${c.g}${RK.N ? '' : ' empty'}"><b>${c.g}등급</b><span class="cv">${c.min == null ? '–' : fmt(c.min, 2)}</span><small>${c.min == null ? '' : '이상 · '}${c.n}명</small></div>`).join('')}</div></div>
+      <div><div class="sub-h">성취도 비율 <small>분할점수 A ${fmt(cc.A)} · B ${fmt(cc.B)} · C ${fmt(cc.C)} · D ${fmt(cc.D)} — [설정]에서 ${esc(bName)} 분할점수 변경</small></div><div class="achs" style="grid-template-columns:repeat(${AC.minOn ? 6 : 5},minmax(0,1fr))">${achCards}</div></div></div></section>`;
   m.innerHTML = pageHead('전체 성적 조회', `<div class="search" style="width:220px"><input id="vq" placeholder="학번·이름 찾기" value="${esc(UI.vQ)}" autocomplete="off"></div>
       <div class="seg dent">${[['all', '전체'], ...cls.map(c => [String(c), c + '반'])].map(([v, n]) => `<button data-vc="${v}" class="${String(UI.vCls) === v ? 'on' : ''}">${n}</button>`).join('')}</div>`, `${list.length}명 · 제목을 누르면 정렬, 다시 누르면 반대로 · 위 [등급 기준]에서 학기말·시험별 등급을 고를 수 있음 · 이름을 누르면 학생별 조회`)
     + cutsHtml
@@ -356,7 +362,7 @@ function renderInput() {
   const marks = [...new Set(cfg.areas.filter(a => a.type === 'deduct').flatMap(a => a.items.flatMap(it => Object.keys(it.marks || {}))))];
   $('#main').innerHTML = pageHead('성적 입력', subSeg('inSub', [['grid', '성적표'], ['import', '불러오기 · 나이스 자료']])) + `<div class="row between"><div class="row">
       <select id="gcls"><option value="all">전체 반</option>${cls.map(c => `<option value="${c}" ${String(c) === String(UI.gridCls) ? 'selected' : ''}>${c}반</option>`).join('')}</select>
-      <button class="btn" id="addB">학생 추가</button></div>
+      <button class="btn" id="addB">학생 추가</button><label class="btn" style="font-weight:600"><input type="checkbox" id="minOn" ${cfg.minLevel && cfg.minLevel.on ? 'checked' : ''}> 최소성취수준 보장 과목</label></div>
       <div class="note">엑셀에서 여러 칸을 복사해 붙여넣으면 아래·오른쪽으로 채워집니다 · Enter = 아래 칸 · 기호는 목록에서 선택 · 이름 클릭 = 학생 정보 수정 · 만점을 넘는 값은 빨간색</div></div>
     ${rows.length ? `<div class="clay gridwrap"><table class="grid" id="grid"><thead><tr><th rowspan="2">학번</th><th rowspan="2">이름</th>
       ${groups.map(g => `<th colspan="${g.n + (cfg.areas.find(a => a.name === g.name) ? 1 : 0)}" class="grp">${esc(g.name)}</th>`).join('')}
@@ -369,6 +375,7 @@ function renderInput() {
   bindSeg();
   $('#gcls').onchange = (e) => { UI.gridCls = e.target.value; renderInput(); };
   $('#addB').onclick = () => editStudent(null);
+  $('#minOn').onchange = (e) => { cfg.minLevel = Object.assign({ on: false, pct: 40 }, cfg.minLevel || {}); cfg.minLevel.on = e.target.checked; save(); toast(e.target.checked ? `최소성취수준(${cfg.minLevel.pct}% 미만) 미도달 비율을 전체 성적 조회에 표시합니다` : '최소성취수준 표시를 껐습니다'); };
   const grid = $('#grid'); if (!grid) return;
   updateComputed();
   const cells = (tr) => $$('input,select', tr);
@@ -965,7 +972,12 @@ function renderSettings() {
     <div class="note">환산 = 수행평가 합계 ÷ ${fmt(perfMax)} × ${fmt(cfg.perfRatio)} + Σ(시험 점수 ÷ 만점 × 반영 %)</div></div>
   <div class="clay panel"><h3>수행평가 영역</h3>${cfg.areas.map((a, i) => areaEditor(a, i)).join('')}<button class="btn" id="arAdd">영역 추가</button>
     <div class="note" style="margin-top:6px">• 척도형: 항목 합계를 위에서부터 조건에 맞는 첫 척도로 바꿔 점수를 줍니다 (엑셀 IF 수식과 같음).<br>• 감점형: 기본 점수에서 기호별 점수를 더합니다. 기호는 “○:0, ●:-1, X:-2”처럼 적습니다. 지금 엑셀 수식은 <b>보고서만</b> 감점하고 발표는 감점하지 않아서 발표 기호 점수를 0으로 두었습니다.<br>• 합산형: 항목 점수를 더합니다(만점 환산 선택). • 직접 입력형: 영역 점수를 바로 입력합니다.</div></div>
-  <div class="clay panel"><h3>성취도 분할점수 (A~E)</h3><div class="form-grid">${['A', 'B', 'C', 'D'].map(g => `<label>${g} (이상)${inp(`T.config.cutoffs.${g}`, 'number', 'step="0.1"')}</label>`).join('')}</div><div class="note">D 미만은 E. 학교에서 정한 분할점수를 넣으세요.</div></div>
+  <div class="clay panel"><h3>성취도 분할점수 (A~E)<small>중간·기말은 교육청 성취도 비율 보고용, 학기말 환산은 실제 성취도</small></h3>
+    <table class="mini"><tr><th>기준</th><th>A 이상</th><th>B 이상</th><th>C 이상</th><th>D 이상</th></tr>
+    <tr><td><b>학기말 환산</b></td>${['A', 'B', 'C', 'D'].map(g => `<td>${inp(`T.config.cutoffs.${g}`, 'number', 'step="0.1"')}</td>`).join('')}</tr>
+    ${cfg.exams.map(x => `<tr><td><b>${esc(x.name)}</b></td>${['A', 'B', 'C', 'D'].map(g => `<td>${inp(`T.config.cutoffsExam.${x.key}.${g}`, 'number', 'step="0.1"')}</td>`).join('')}</tr>`).join('')}</table>
+    <div class="note">D 미만은 E. 시험별 분할점수는 그 시험의 원점수 기준입니다.</div>
+    <div class="row" style="margin-top:12px"><label>${inp('T.config.minLevel.on', 'check', 'data-r')} 최소성취수준 보장 과목 (공통과목 등)</label>${cfg.minLevel.on ? `<label class="note">미도달 기준: 학업성취율 ${inp('T.config.minLevel.pct', 'number', 'style="width:70px"')} % 미만</label>` : ''}</div></div>
   <div class="clay panel"><h3>석차등급 (5등급) 누적 비율</h3><div class="form-grid">${[0, 1, 2, 3].map(i => `<label>${i + 1}등급 (누적 % 이하)${inp(`T.config.rankCuts.${i}`, 'number')}</label>`).join('')}</div>
     <div class="note">동점자는 중간석차(석차 + (동점자 수 − 1) ÷ 2)의 백분율로 등급을 매깁니다. 대상은 이 학기 명단 중 모든 점수가 입력된 학생입니다. 다른 선생님 반 학생도 함께 수강하면 그 반 점수까지 넣어야 등급이 정확합니다.</div></div>
   <div class="clay panel"><h3>반올림</h3><div class="form-grid">
@@ -1033,7 +1045,7 @@ function bindSettings() {
     if ($('#subChk')) $('#subChk').onclick = async () => { $('#subMsg').textContent = '확인 중…'; try { const r = await (await api('/api/claude/check')).json(); $('#subMsg').innerHTML = r.ok ? `<span class="ok">연결됨 · ${esc(r.version)}</span>` : `<span class="bad">${esc(r.error)}</span> — [준비 방법]을 확인하세요`; } catch (e) { $('#subMsg').textContent = '확인 실패'; } };
   };
   bindAi();
-  $('#exAdd').onclick = () => { cfg.exams.push({ key: uid('e'), name: '새 시험', max: 100, ratio: 0, order: 90 }); save(); renderApp(); };
+  $('#exAdd').onclick = () => { const k = uid('e'); cfg.exams.push({ key: k, name: '새 시험', max: 100, ratio: 0 }); cfg.cutoffsExam[k] = Object.assign({}, cfg.cutoffs); save(); renderApp(); };
   $('#arAdd').onclick = () => { cfg.areas.push({ id: uid('a'), name: '새 영역', neisName: '새 영역', max: 10, type: 'direct', order: 80, desc: '', items: [] }); save(); renderApp(); };
   $('#tNew').onclick = () => {
     modal(`<h2>새 학기 추가</h2><div class="form-grid"><label>학년도<input type="number" id="ny" value="${t.sem === 2 ? t.year + 1 : t.year}"></label><label>학기<input type="number" id="ns" value="${t.sem === 2 ? 1 : 2}"></label><label>과목명<input id="nsub" value="${esc(cfg.subject)}"></label></div>

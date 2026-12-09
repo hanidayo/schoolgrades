@@ -27,7 +27,7 @@ function defaultConfig() {
     ],
     exams: [{ key: 'mid', name: '중간고사', max: 100, ratio: 30 }, { key: 'fin', name: '기말고사', max: 100, ratio: 30 }],
     perfRatio: 40,
-    cutoffs: { A: 90, B: 80, C: 70, D: 60 },
+    cutoffs: { A: 90, B: 80, C: 70, D: 60 }, cutoffsExam: {}, minLevel: { on: false, pct: 40 },
     rankCuts: [10, 34, 66, 90],
     round: { decimals: 1, gradeBasis: 'rounded0', rankBasis: 'rounded0' },
     student: { show: {}, notice: '점수에 이의가 있으면 확인 기간 안에 담당 교사에게 알려 주세요.' }
@@ -126,6 +126,21 @@ function rankBy(list, get, cuts) {
   const gradeCuts = []; for (let g = 1; g <= cuts.length + 1; g++) { const xs = Object.values(out).filter(o => o.rel === g).map(o => o.v); gradeCuts.push({ g, n: xs.length, min: xs.length ? Math.min(...xs) : null, max: xs.length ? Math.max(...xs) : null }); }
   const avg = N ? pool.reduce((a, x) => a + x.v, 0) / N : null;
   return { map: out, N, cuts: gradeCuts, avg };
+}
+/* 성취도(A~E) 분포 — 기준: 'total' 또는 'ex:<key>' */
+function gradeOf(v, c) { return v >= c.A ? 'A' : v >= c.B ? 'B' : v >= c.C ? 'C' : v >= c.D ? 'D' : 'E'; }
+function cutoffsFor(cfg, basis) { if (basis === 'total') return cfg.cutoffs; const k = basis.slice(3); return (cfg.cutoffsExam && cfg.cutoffsExam[k]) || cfg.cutoffs; }
+function achFor(term, R, basis) {
+  const cfg = term.config, c = cutoffsFor(cfg, basis); const map = {}, counts = { A: 0, B: 0, C: 0, D: 0, E: 0 }; let N = 0, under = 0;
+  const ml = cfg.minLevel || { on: false, pct: 40 };
+  Object.values(R).forEach(r => {
+    let v, max;
+    if (basis === 'total') { if (!r.complete) return; v = cfg.round.gradeBasis === 'raw' ? r.total : roundN(r.total, cfg.round.gradeBasis === 'rounded1' ? 1 : 0); max = 100; }
+    else { const x = r.exams.find(e => 'ex:' + e.key === basis); if (!x || x.raw == null) return; v = x.raw; max = x.max; }
+    const g = gradeOf(v, c); map[r.sid] = g; counts[g]++; N++;
+    if (ml.on && v / max * 100 < +ml.pct - 1e-9) under++;
+  });
+  return { map, counts, N, under, cut: c, minOn: !!ml.on, minPct: +ml.pct };
 }
 function rosterSorted(term) { return [...term.roster].sort((a, b) => a.cls - b.cls || a.no - b.no); }
 function classesOf(term) { return [...new Set(term.roster.map(e => e.cls))].sort((a, b) => a - b); }
