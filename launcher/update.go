@@ -65,11 +65,11 @@ func checkUpdate() *UpdateInfo {
 	if updCache != nil && time.Since(updCached) < 10*time.Minute {
 		return updCache
 	}
-	info := &UpdateInfo{Current: Version, Page: "https://github.com/" + Repo + "/releases/latest"}
+	info := &UpdateInfo{Current: Version, Page: "https://github.com/" + Repo}
 	c := http.Client{Timeout: 8 * time.Second}
-	req, _ := http.NewRequest("GET", "https://api.github.com/repos/"+Repo+"/releases/latest", nil)
-	req.Header.Set("Accept", "application/vnd.github+json")
+	req, _ := http.NewRequest("GET", "https://raw.githubusercontent.com/"+Repo+"/main/release/latest.json?t="+strconv.FormatInt(time.Now().Unix(), 10), nil)
 	req.Header.Set("User-Agent", "schoolgrades/"+Version)
+	req.Header.Set("Cache-Control", "no-cache")
 	res, err := c.Do(req)
 	if err != nil {
 		info.Error = "업데이트 서버에 연결하지 못했습니다"
@@ -81,24 +81,23 @@ func checkUpdate() *UpdateInfo {
 		return info
 	}
 	var rel struct {
-		Tag    string `json:"tag_name"`
-		Body   string `json:"body"`
-		Assets []struct {
-			Name string `json:"name"`
-			URL  string `json:"browser_download_url"`
-		} `json:"assets"`
+		Version string `json:"version"`
+		Notes   string `json:"notes"`
+		Exe     string `json:"exe"`
+		Page    string `json:"page"`
 	}
 	if err := json.NewDecoder(res.Body).Decode(&rel); err != nil {
 		info.Error = "업데이트 정보를 읽지 못했습니다"
 		return info
 	}
-	info.Latest = rel.Tag
-	info.Notes = rel.Body
-	info.Newer = newer(rel.Tag, Version)
-	for _, a := range rel.Assets {
-		if strings.EqualFold(a.Name, AssetName) {
-			info.URL = a.URL
-		}
+	info.Latest = "v" + strings.TrimPrefix(rel.Version, "v")
+	info.Notes = rel.Notes
+	info.Newer = newer(rel.Version, Version)
+	if strings.HasPrefix(rel.Exe, "https://raw.githubusercontent.com/"+Repo+"/") || strings.HasPrefix(rel.Exe, "https://github.com/"+Repo+"/") {
+		info.URL = rel.Exe
+	}
+	if rel.Page != "" {
+		info.Page = rel.Page
 	}
 	updCache, updCached = info, time.Now()
 	return info

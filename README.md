@@ -6,7 +6,7 @@
 
 ## 내려받기
 
-[최신 릴리스](https://github.com/hanidayo/schoolgrades/releases/latest)에서 `성적확인_v버전.zip`을 내려받으세요.
+**[schoolgrades_v1.0.zip 내려받기](https://github.com/hanidayo/schoolgrades/raw/main/release/schoolgrades_v1.0.zip)** (release 폴더에 최신 버전이 있습니다)
 
 1. zip 파일을 오른쪽 클릭 → **압축 풀기**를 한 뒤, `성적확인` 폴더를 바탕화면이나 USB 등 원하는 곳에 둡니다.
 2. `성적확인.exe`를 더블클릭하면 엣지(없으면 크롬) 전용 창으로 열립니다.
@@ -59,7 +59,7 @@
 
 ## 업데이트
 
-프로그램을 실행할 때 GitHub의 최신 릴리스를 확인합니다. 새 버전이 있으면 사이드바 아래에 안내가 뜨고, **지금 업데이트**를 누르면 새 실행 파일로 바뀐 뒤 다시 열립니다. 성적 자료는 그대로 남습니다.
+프로그램을 실행할 때 이 저장소의 `release/latest.json`으로 새 버전을 확인합니다. 새 버전이 있으면 사이드바 아래에 안내가 뜨고, **지금 업데이트**를 누르면 새 실행 파일로 바뀐 뒤 다시 열립니다. 성적 자료는 그대로 남습니다.
 
 ## 직접 빌드하기
 
@@ -71,6 +71,7 @@
 - `web/` — 화면(HTML·CSS·JavaScript). 외부 라이브러리 없이 xlsx 읽기·쓰기, 암호화(Web Crypto)를 직접 처리합니다.
 - `launcher/` — Go로 만든 실행 파일. 내장 웹 서버를 `127.0.0.1`에만 열고, 엣지 앱 창을 띄우며, 자료 파일 저장·업데이트·Claude Code 연동을 맡습니다.
 - `icon/` — 아이콘 원본과 실행 파일 아이콘 리소스를 만드는 스크립트.
+- `release/` — 배포 파일. 새 버전을 낼 때 `schoolgrades.exe`, zip, `latest.json`의 version·notes를 함께 바꾸면 사용자 프로그램이 자동으로 알아챕니다.
 
 ## 문의
 

@@ -52,7 +52,7 @@ function showUpdate() {
   const u = UPDATE; if (!u) return;
   modal(`<h2>새 버전 ${esc(u.latest)}</h2><p class="note">지금 버전: v${APP_VERSION}</p>${u.notes ? `<div class="clay panel" style="box-shadow:none;background:#EEF1F9;white-space:pre-wrap;font-size:14px;max-height:300px;overflow:auto">${esc(u.notes)}</div>` : ''}
     <p class="note">업데이트해도 성적 자료(성적확인_자료 폴더)는 그대로 남습니다. 업데이트가 끝나면 프로그램이 다시 열립니다.</p>
-    <div class="row" style="justify-content:flex-end"><button class="btn" id="upPage">릴리스 페이지</button><button class="btn" data-close>나중에</button><button class="btn primary" id="upGo" ${u.url ? '' : 'disabled'}>지금 업데이트</button></div>`, (m, close) => {
+    <div class="row" style="justify-content:flex-end"><button class="btn" id="upPage">GitHub 페이지</button><button class="btn" data-close>나중에</button><button class="btn primary" id="upGo" ${u.url ? '' : 'disabled'}>지금 업데이트</button></div>`, (m, close) => {
     $('#upPage', m).onclick = () => openURL(u.page);
     $('#upGo', m).onclick = async () => {
       $('#upGo', m).disabled = true; $('#upGo', m).textContent = '내려받는 중…';

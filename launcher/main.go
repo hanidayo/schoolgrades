@@ -22,7 +22,6 @@ var appHTML []byte
 
 const Version = "1.0"
 const Repo = "hanidayo/schoolgrades"
-const AssetName = "schoolgrades.exe"
 
 var (
 	token     string

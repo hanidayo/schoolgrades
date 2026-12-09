@@ -1,4 +1,4 @@
 launcher/app.html
 dist/
-*.exe
+launcher/*.exe
 launcher/성적확인_자료/
