@@ -196,3 +196,11 @@ table.stbl tfoot td:nth-child(2){text-align:left;white-space:nowrap}
 .cutgrid .ac .ap{font-size:24px;line-height:1.15;font-weight:400}
 .cutgrid .ac .an2{font-size:12px}
 .ac.g1{background:#C9F0E1;color:#134A38}.ac.g2{background:#DCE3FF;color:#26346E}.ac.g3{background:#FFF0C7;color:#5A3E00}.ac.g4{background:#FFE0D3;color:#5C2410}.ac.g5{background:#F6D3D3;color:#5E1414}
+
+/* 모바일·태블릿 */
+.qrbox{display:flex;justify-content:center;margin:10px 0 6px}.qrbox svg{width:min(380px,70vw);height:auto;background:#fff;border-radius:18px;padding:6px}
+.cl-h{margin:18px 0 8px;font-size:15px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+ol.guide{margin:6px 0 10px;padding-left:22px;font-size:13.5px;line-height:1.75}ol.guide code{background:#EEF1F9;border-radius:6px;padding:1px 6px}
+tr.conf td{background:#FFF1E6}
+.pwstr{font-size:13px;font-weight:700;min-width:64px}.pwstr.s0,.pwstr.s1{color:var(--bad)}.pwstr.s2{color:var(--warn)}.pwstr.s3,.pwstr.s4{color:var(--ok)}
+.cl-h span{font-size:13px;font-weight:500}

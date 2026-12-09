@@ -1,6 +1,6 @@
 /* ===== 교사용 앱 ===== */
 const LS = 'scorecheck.v1';
-const APP_VERSION = '1.2', APP_REPO = 'hanidayo/schoolgrades', APP_AUTHOR = 'hanidayo';
+const APP_VERSION = '1.3', APP_REPO = 'hanidayo/schoolgrades', APP_AUTHOR = 'hanidayo';
 let UPDATE = null;
 const API = (() => { try { return location.protocol.startsWith('http') ? new URLSearchParams(location.search).get('t') : null; } catch (e) { return null; } })();
 let DB = null, KEY = null, SALT = null;
@@ -83,6 +83,7 @@ function migrate() {
   const d = defaultConfig();
   DB.settings = Object.assign({ school: '', teacher: '', model: 'claude-sonnet-5-5', apiKey: '', seteukBytes: 1500, aiMode: '' }, DB.settings || {});
   if (!DB.settings.aiMode) DB.settings.aiMode = DB.settings.apiKey ? 'api' : 'free';
+  mobSet();
   DB.students = DB.students || {};
   DB.terms.forEach(t => {
     const c = t.config;
@@ -106,8 +107,8 @@ async function boot() {
   let env;
   try { env = await loadEnv(); } catch (e) { app().innerHTML = `<div class="clay lock"><h2 class="h">자료를 읽지 못했습니다</h2><p class="note">${esc(e.message)}</p></div>`; return; }
   if (!env) { DB = newDB(); migrate(); await persist(); renderApp(); return; }
-  if (env.enc) showLock(env, () => renderApp());
-  else { DB = env.data; migrate(); renderApp(); }
+  if (env.enc) showLock(env, () => { renderApp(); setTimeout(mobCleanup, 3000); });
+  else { DB = env.data; migrate(); renderApp(); setTimeout(mobCleanup, 3000); }
 }
 function showLock(env, after, title = '교사 비밀번호') {
   document.getElementById('kiosk-root').innerHTML = '';
@@ -423,6 +424,7 @@ function renderImportHub() {
     <section class="clay lrow" id="d1"><div class="lt"><span class="lh">수행평가 엑셀</span><p class="note">반·번호·이름과 항목 점수를 열 제목으로 찾아 넣습니다. 명단에 없는 학생은 새로 추가됩니다. 파일을 여기에 끌어다 놓아도 됩니다.</p></div><label class="btn primary">파일 고르기<input type="file" id="i1" accept=".xlsx,.csv,.txt,.tsv" hidden></label><button class="btn" id="i1p">표 붙여넣기</button></section>
     <section class="clay lrow" id="d2"><div class="lt"><span class="lh">나이스 정기고사 점수</span><p class="note">나이스 <b>[정기시험조회/통계 → 정기시험조회 → 교과목별일람표조회-전체학급]</b>에서 내려받은 엑셀을 그대로 넣으세요. 고사(중간·기말)와 만점을 자동으로 읽습니다. 끌어다 놓기 가능.</p></div><label class="btn primary">일람표 파일 고르기<input type="file" id="i2" accept=".xlsx,.csv" hidden></label></section>
     <section class="clay lrow" id="d4"><div class="lt"><span class="lh">나이스 수행평가 점수</span><p class="note">나이스에 등록된 수행평가 <b>영역 점수</b>를 넣습니다. 나이스에서 내려받은 <b>수행평가 일괄등록 양식</b>(과목·반·번호·성명·영역 열)이나 반×번호 일람표 엑셀을 그대로 넣으세요. 영역 제목이 [설정]의 나이스 영역명과 같으면 자동으로 연결됩니다. 세부 항목 점수가 없는 학생은 이 영역 점수로 계산합니다. 끌어다 놓기 가능.</p></div><label class="btn primary">파일 고르기<input type="file" id="i6" accept=".xlsx,.csv" hidden></label></section>
+    <section class="clay lrow" id="d5"><div class="lt"><span class="lh">태블릿 수정 내용</span><p class="note">모바일·태블릿 화면에서 고친 점수 파일(.sge)입니다. 항목별로 확인한 뒤 반영합니다. 끌어다 놓기 가능.</p></div><label class="btn">파일 고르기<input type="file" id="i7" accept=".sge" hidden></label></section>
     <section class="clay lrow" id="d3"><div class="lt"><span class="lh">학생 명단</span><p class="note">반·번호·이름만 있는 명단 파일이나 표를 불러옵니다. 한 명씩 넣으려면 [학생 추가].</p></div><label class="btn">파일 고르기<input type="file" id="i4" accept=".xlsx,.csv,.txt,.tsv" hidden></label><button class="btn" id="i4p">표 붙여넣기</button><button class="btn" id="i5">학생 추가</button></section></div>`;
   bindSeg();
   const any = (fs) => importFile(fs[0]);
@@ -430,9 +432,11 @@ function renderImportHub() {
   $('#i2').onchange = (e) => pickNeisExam(e.target.files[0]);
   $('#i6').onchange = (e) => any(e.target.files); dropify($('#d4'), any);
   $('#i1p').onclick = () => openImporter(true); $('#i4p').onclick = () => openImporter(true); $('#i5').onclick = () => editStudent(null);
+  $('#i7').onchange = (e) => e.target.files[0] && importEdits(e.target.files[0]); dropify($('#d5'), (fs) => importEdits(fs[0]));
   dropify($('#d1'), any); dropify($('#d3'), any); dropify($('#d2'), (fs) => pickNeisExam(fs[0]));
 }
 async function importFile(file) {
+  if (/\.sge$/i.test(file.name)) { importEdits(file); return; }
   try { const sh = await XIO.readAny(file); const ni = parseNeisExam(sh); if (ni) { neisExamDialog(ni); return; } openImporter(false, sh); }
   catch (err) { toast(err.message, 5000); }
 }
@@ -824,11 +828,14 @@ function renderCheck() {
   const val = (k) => k.startsWith('ex.') ? sh.exams && sh[k] !== false : !!sh[k];
   const optHtml = `<div class="showopt">${groups.map(g => `<div class="grp"><label><input type="checkbox" data-show="${g[0][0]}" ${val(g[0][0]) ? 'checked' : ''}>${esc(g[0][1])}</label>${g[1] && val(g[0][0]) ? `<label class="child"><input type="checkbox" data-show="${g[1][0]}" ${val(g[1][0]) ? 'checked' : ''}>${esc(g[1][1])}</label>` : ''}</div>`).join('')}</div>`;
   const e = ensureSel();
-  $('#main').innerHTML = pageHead('학생 확인', '<button class="btn peach big" id="startK">확인 모드 시작</button>', '고른 항목만 담은 화면을 전체 화면으로 띄워 학생에게 보여 줍니다. ← → 로 다음 학생, Space로 화면 가리기.')
+  $('#main').innerHTML = pageHead('학생 확인', '<div class="row"><button class="btn big" id="mobK">모바일·태블릿으로 보내기</button><button class="btn peach big" id="startK">확인 모드 시작</button></div>', '고른 항목만 담은 화면을 전체 화면으로 띄워 학생에게 보여 줍니다. ← → 로 다음 학생, Space로 화면 가리기.')
     + `<section class="clay panel"><h3>보여 줄 항목</h3>${optHtml}
       <div class="form-grid" style="grid-template-columns:1fr;margin-top:16px"><label>안내 문구 (화면 맨 아래)<input id="notice" value="${esc(cfg.student.notice || '')}"></label></div></section>
     <section class="clay panel"><div class="row between"><h3 style="margin:0">미리보기 <small>확인 모드에서 이렇게 보여요</small></h3>${e ? `<div class="row"><select id="pvSel">${rosterSorted(t).map(x => `<option value="${x.sid}" ${x.sid === e.sid ? 'selected' : ''}>${hakbun(cfg, x)} ${esc(sname(x.sid))}</option>`).join('')}</select><button class="btn" id="startHere">이 학생부터 시작</button></div>` : ''}</div>
-      <div class="preview-box" id="pv" style="margin-top:14px"></div></section>`;
+      <div class="preview-box" id="pv" style="margin-top:14px"></div></section>
+    <section class="clay panel" id="mobP"><div class="row between"><h3 style="margin:0">모바일·태블릿 <small>보낸 자료와 돌아온 수정 내용</small></h3><label class="btn">태블릿 수정 내용 불러오기<input type="file" id="sgeIn" accept=".sge" hidden></label></div>
+      <p class="note">태블릿에서 [수정 내용 보내기]로 만든 파일(.sge)을 이 칸에 끌어다 놓으면, 반영할 항목을 하나씩 확인한 뒤 성적에 넣습니다.</p>
+      <h4 class="cl-h">보낸 자료</h4>${mobSendsHTML()}<h4 class="cl-h">반영한 수정</h4>${editLogHTML()}</section>`;
   const paint = () => { const ee = T().roster.find(x => x.sid === UI.sid); if (!ee) { $('#pv').innerHTML = '<div class="note">학생이 없습니다.</div>'; return; } const R = computeTerm(t); $('#pv').innerHTML = renderDash(studentView(t, R[ee.sid], sname(ee.sid), { R }), { cls: 'student' }); };
   paint();
   $$('[data-show]').forEach(c => c.onchange = () => {
@@ -839,6 +846,8 @@ function renderCheck() {
   $('#notice').onchange = (ev) => { cfg.student.notice = ev.target.value; save(); paint(); };
   if ($('#pvSel')) $('#pvSel').onchange = (ev) => { UI.sid = ev.target.value; paint(); };
   $('#startK').onclick = () => startShow();
+  $('#mobK').onclick = () => openMobileSend(); bindMobSends($('#mobP'));
+  $('#sgeIn').onchange = (ev) => ev.target.files[0] && importEdits(ev.target.files[0]); dropify($('#mobP'), (fs) => importEdits(fs[0]));
   if ($('#startHere')) $('#startHere').onclick = () => startShow($('#pvSel').value);
 }
 
@@ -991,9 +1000,10 @@ function renderSettings() {
     <label>석차 기준<select data-b="T.config.round.rankBasis" data-t="str">${basisOpts(cfg.round.rankBasis)}</select></label></div>
     <div class="note">학교 학업성적관리규정에 맞춰 고르세요. 기본값은 학기말 합계를 소수 첫째 자리에서 반올림한 원점수 기준입니다.</div></div>
   <div class="clay panel" id="aiPanel"><h3>세특 AI</h3>${aiPanel(cfg)}</div>
+  <div class="clay panel" id="mobSet"><h3>모바일·태블릿</h3>${mobSettingsHTML()}</div>
   <div class="clay panel" id="secPanel"><h3>보안 — 교사 비밀번호 ${KEY ? '<small class="ok">설정됨 · 자료 암호화 중</small>' : '<small class="bad">없음</small>'}</h3>
-    <div class="row"><input type="password" id="pw1" placeholder="새 비밀번호 (8자 이상)" autocomplete="new-password"><input type="password" id="pw2" placeholder="한 번 더" autocomplete="new-password"><button class="btn primary" id="pwSet">${KEY ? '비밀번호 바꾸기' : '비밀번호 정하기'}</button>${KEY ? '<button class="btn danger" id="pwOff">암호화 해제</button>' : ''}</div>
-    <div class="note">비밀번호를 정하면 이 컴퓨터(브라우저)에 저장되는 성적·메모가 암호화되고, 파일을 열 때마다 비밀번호를 묻습니다. 비밀번호를 잊으면 복구할 수 없으니 백업 파일을 꼭 받아 두세요.</div></div>
+    <div class="row"><input type="password" id="pw1" placeholder="새 비밀번호 (8자 이상)" autocomplete="new-password"><span id="pwStr" class="pwstr"></span><input type="password" id="pw2" placeholder="한 번 더" autocomplete="new-password"><button class="btn primary" id="pwSet">${KEY ? '비밀번호 바꾸기' : '비밀번호 정하기'}</button>${KEY ? '<button class="btn danger" id="pwOff">암호화 해제</button>' : ''}</div>
+    <div class="note">${KEY ? '성적·메모가 비밀번호로 암호화되어 저장되고, 프로그램을 열 때마다 비밀번호를 묻습니다.' : API ? '비밀번호가 없어도 성적 파일은 <b>이 컴퓨터의 Windows 계정으로 잠가</b> 저장합니다. 파일만 복사해 다른 컴퓨터나 다른 계정에서 열면 읽을 수 없습니다. 같은 계정으로 로그인한 사람까지 막으려면 비밀번호를 정하세요.' : '비밀번호를 정하면 이 브라우저에 저장되는 성적·메모가 암호화됩니다.'} 비밀번호를 잊으면 복구할 수 없으니 백업 파일을 꼭 받아 두세요.</div></div>
   <div class="clay panel"><h3>데이터</h3><div class="row"><button class="btn" id="bkOut">백업 파일 내려받기</button><label class="btn">백업 불러오기<input type="file" id="bkIn" accept=".json" hidden></label><button class="btn danger" id="wipe">모든 자료 지우기</button></div>
     <div class="note">자료는 이 컴퓨터의 브라우저 안에만 저장됩니다(인터넷으로 전송되지 않음). 브라우저 기록 삭제 시 함께 지워질 수 있으니 주기적으로 백업하세요. ${KEY ? '백업 파일도 같은 비밀번호로 암호화됩니다.' : ''}</div></div>`;
   bindSettings();
@@ -1060,9 +1070,11 @@ function bindSettings() {
       $('#nok', mm).onclick = () => { const c = clone(cfg); c.subject = $('#nsub', mm).value.trim() || c.subject; const nt = newTerm(+$('#ny', mm).value, +$('#ns', mm).value, c); if ($('#ncopy', mm).checked) nt.roster = clone(t.roster); nt.seteuk = {}; DB.terms.push(nt); DB.currentTermId = nt.id; save(); close(); renderApp(); };
     });
   };
+  bindMobSettings($('#mobSet'));
+  $('#pw1').oninput = (ev) => { const v = ev.target.value, el = $('#pwStr'); if (!v) { el.textContent = ''; el.className = 'pwstr'; return; } const sc = pwScore(v); el.textContent = ['아주 약함', '약함', '보통', '강함', '아주 강함'][sc]; el.className = 'pwstr s' + sc; };
   $('#pwSet').onclick = async () => {
     const a = $('#pw1').value, b = $('#pw2').value;
-    if (a.length < 8) { toast('8자 이상으로 정하세요'); return; } if (a !== b) { toast('두 비밀번호가 다릅니다'); return; }
+    if (a.length < 8) { toast('8자 이상으로 정하세요'); return; } if (pwScore(a) < 2 && !confirm('추측하기 쉬운 비밀번호입니다. 그래도 쓸까요?')) return; if (a !== b) { toast('두 비밀번호가 다릅니다'); return; }
     SALT = CRYPTO.b64(CRYPTO.rand(16)); KEY = await CRYPTO.derive(a, CRYPTO.unb64(SALT), TEACHER_ITER); await persist(); toast('비밀번호를 정했습니다. 자료가 암호화되었습니다.'); renderApp();
   };
   if ($('#pwOff')) $('#pwOff').onclick = async () => { if (!confirm('암호화를 해제하면 이 컴퓨터에 성적이 암호 없이 저장됩니다. 계속할까요?')) return; KEY = null; SALT = null; await persist(); renderApp(); };
@@ -1079,4 +1091,11 @@ function bindSettings() {
   $('#wipe').onclick = () => { if (confirm('모든 학기·성적·메모를 지웁니다. 백업을 받아 두셨나요?') && prompt('확인을 위해 "삭제"라고 입력하세요') === '삭제') { localStorage.removeItem(LS); location.reload(); } };
 }
 
-boot();
+window.addEventListener("DOMContentLoaded", boot);
+
+function pwScore(v) {
+  let sc = 0; const kinds = [/[a-z]/, /[A-Z]/, /[0-9]/, /[^A-Za-z0-9]/].filter(r => r.test(v)).length;
+  if (v.length >= 8) sc++; if (v.length >= 12) sc++; if (kinds >= 3) sc++; if (v.length >= 16 || (v.length >= 10 && kinds === 4)) sc++;
+  if (/^(.)\1+$/.test(v) || /(0123|1234|2345|3456|4567|5678|6789|abcd|qwer|asdf|pass|password|비밀번호)/i.test(v) || kinds === 1) sc = Math.min(sc, 1);
+  return Math.max(0, Math.min(4, sc));
+}

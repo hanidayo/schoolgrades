@@ -21,7 +21,7 @@ import (
 //go:embed app.html
 var appHTML []byte
 
-const Version = "1.2"
+const Version = "1.3"
 const Repo = "hanidayo/schoolgrades"
 
 var (
@@ -270,7 +270,7 @@ func main() {
 		json.NewEncoder(w).Encode(map[string]string{"name": filepath.Base(p), "path": p})
 	}))
 	mux.HandleFunc("/api/version", guard(func(w http.ResponseWriter, r *http.Request) {
-		json.NewEncoder(w).Encode(map[string]string{"version": Version, "repo": Repo})
+		json.NewEncoder(w).Encode(map[string]any{"version": Version, "repo": Repo, "dpapi": dpapiAvailable})
 	}))
 	mux.HandleFunc("/api/update/check", guard(func(w http.ResponseWriter, r *http.Request) {
 		json.NewEncoder(w).Encode(checkUpdate())
@@ -330,8 +330,14 @@ func main() {
 		openFolder(exportDir)
 		w.Write([]byte("ok"))
 	}))
+	_, port, _ := net.SplitHostPort(host)
+	registerCloud(mux, guard, port)
 	srv := &http.Server{Handler: mux}
 	go srv.Serve(ln)
+	// 원드라이브 로그인은 localhost 로 돌아오므로 IPv6(::1)에서도 같은 번호로 받는다
+	if ln6, err := net.Listen("tcp", "[::1]:"+port); err == nil {
+		go srv.Serve(ln6)
+	}
 
 	browserDone := make(chan struct{})
 	go func() { openWindow(url, true); close(browserDone) }()

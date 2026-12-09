@@ -17,6 +17,7 @@ html = f'''<!DOCTYPE html>
 <script id="src-sv">{r('studentview.js')}</script>
 <script id="src-qr">{r('qr.js')}</script>
 <script>{r('app.js')}</script>
+<script>{r('mobsend.js')}</script>
 </body></html>'''
 (ROOT / 'launcher' / 'app.html').write_text(html, encoding='utf-8')
 print('launcher/app.html', len(html))
@@ -25,7 +26,7 @@ print('launcher/app.html', len(html))
 mob = f'''<!DOCTYPE html>
 <html lang="ko"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="referrer" content="no-referrer"><meta name="robots" content="noindex">
+<meta name="referrer" content="strict-origin"><meta name="robots" content="noindex">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="성적 확인"><meta name="theme-color" content="#E9ECF6">
 <title>성적 확인 · 모바일</title>
