@@ -1,0 +1,326 @@
+package main
+
+import (
+	"crypto/rand"
+	_ "embed"
+	"encoding/hex"
+	"encoding/json"
+	"fmt"
+	"io"
+	"net"
+	"net/http"
+	"os"
+	"path/filepath"
+	"sort"
+	"strings"
+	"sync"
+	"time"
+)
+
+//go:embed app.html
+var appHTML []byte
+
+const Version = "1.0"
+const Repo = "hanidayo/schoolgrades"
+const AssetName = "schoolgrades.exe"
+
+var (
+	token     string
+	dataDir   string
+	exportDir string
+	backupDir string
+	dataFile  string
+	lastPing  time.Time
+	pinged    bool
+	mu        sync.Mutex
+)
+
+func writable(dir string) bool {
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return false
+	}
+	f, err := os.CreateTemp(dir, ".w*")
+	if err != nil {
+		return false
+	}
+	name := f.Name()
+	f.Close()
+	os.Remove(name)
+	return true
+}
+
+func setupDirs() error {
+	exe, err := os.Executable()
+	if err != nil {
+		return err
+	}
+	exe, _ = filepath.EvalSymlinks(exe)
+	dataDir = filepath.Join(filepath.Dir(exe), "성적확인_자료")
+	if !writable(dataDir) {
+		home, _ := os.UserHomeDir()
+		dataDir = filepath.Join(home, "Documents", "성적확인_자료")
+		if !writable(dataDir) {
+			return fmt.Errorf("자료를 저장할 폴더를 만들 수 없습니다: %s", dataDir)
+		}
+	}
+	exportDir = filepath.Join(dataDir, "내보낸 파일")
+	backupDir = filepath.Join(dataDir, "백업")
+	os.MkdirAll(exportDir, 0o755)
+	os.MkdirAll(backupDir, 0o755)
+	dataFile = filepath.Join(dataDir, "scorecheck.dat")
+	return nil
+}
+
+func randHex(n int) string {
+	b := make([]byte, n)
+	rand.Read(b)
+	return hex.EncodeToString(b)
+}
+
+func safeName(n string) string {
+	n = filepath.Base(strings.ReplaceAll(n, "\\", "/"))
+	bad := `<>:"/\|?*&#'%` + "\x00"
+	var sb strings.Builder
+	for _, r := range n {
+		if strings.ContainsRune(bad, r) || r < 32 {
+			sb.WriteRune('_')
+		} else {
+			sb.WriteRune(r)
+		}
+	}
+	s := strings.TrimSpace(sb.String())
+	if s == "" || s == "." || s == ".." {
+		s = "file"
+	}
+	return s
+}
+
+func uniquePath(dir, name string) string {
+	p := filepath.Join(dir, name)
+	if _, err := os.Stat(p); os.IsNotExist(err) {
+		return p
+	}
+	ext := filepath.Ext(name)
+	stem := strings.TrimSuffix(name, ext)
+	for i := 2; ; i++ {
+		p = filepath.Join(dir, fmt.Sprintf("%s_%d%s", stem, i, ext))
+		if _, err := os.Stat(p); os.IsNotExist(err) {
+			return p
+		}
+	}
+}
+
+func writeAtomic(path string, data []byte) error {
+	tmp := path + ".tmp"
+	if err := os.WriteFile(tmp, data, 0o600); err != nil {
+		return err
+	}
+	return os.Rename(tmp, path)
+}
+
+func backup(data []byte) {
+	name := filepath.Join(backupDir, "scorecheck_"+time.Now().Format("2006-01-02")+".dat")
+	os.WriteFile(name, data, 0o600)
+	files, _ := filepath.Glob(filepath.Join(backupDir, "scorecheck_*.dat"))
+	sort.Strings(files)
+	for len(files) > 30 {
+		os.Remove(files[0])
+		files = files[1:]
+	}
+}
+
+func main() {
+	cleanupOld()
+	if err := setupDirs(); err != nil {
+		fatal(err.Error())
+		return
+	}
+	// 이미 실행 중이면 그 창을 다시 연다
+	lock := filepath.Join(dataDir, ".running")
+	if b, err := os.ReadFile(lock); err == nil {
+		var info struct{ URL, Token string }
+		if json.Unmarshal(b, &info) == nil && info.URL != "" {
+			req, _ := http.NewRequest("GET", strings.Split(info.URL, "/?")[0]+"/api/ping", nil)
+			req.Header.Set("X-Token", info.Token)
+			c := http.Client{Timeout: 2 * time.Second}
+			if res, err := c.Do(req); err == nil && res.StatusCode == 200 {
+				res.Body.Close()
+				openWindow(info.URL, false)
+				return
+			}
+		}
+	}
+	token = randHex(24)
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		fatal("프로그램을 시작하지 못했습니다: " + err.Error())
+		return
+	}
+	host := ln.Addr().String()
+	url := "http://" + host + "/?t=" + token
+	ib, _ := json.Marshal(map[string]string{"URL": url, "Token": token})
+	os.WriteFile(lock, ib, 0o600)
+	defer os.Remove(lock)
+
+	mux := http.NewServeMux()
+	guard := func(h http.HandlerFunc) http.HandlerFunc {
+		return func(w http.ResponseWriter, r *http.Request) {
+			if r.Host != host || r.Header.Get("X-Token") != token {
+				http.Error(w, "forbidden", 403)
+				return
+			}
+			h(w, r)
+		}
+	}
+	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
+		if r.Host != host || r.URL.Path != "/" {
+			http.NotFound(w, r)
+			return
+		}
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		w.Header().Set("Cache-Control", "no-store")
+		w.Header().Set("X-Frame-Options", "DENY")
+		w.Write(appHTML)
+	})
+	mux.HandleFunc("/favicon.ico", func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(204) })
+	mux.HandleFunc("/api/ping", guard(func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		lastPing, pinged = time.Now(), true
+		mu.Unlock()
+		w.Write([]byte("ok"))
+	}))
+	mux.HandleFunc("/api/load", guard(func(w http.ResponseWriter, r *http.Request) {
+		b, err := os.ReadFile(dataFile)
+		if os.IsNotExist(err) {
+			w.WriteHeader(200)
+			return
+		}
+		if err != nil {
+			http.Error(w, err.Error(), 500)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		w.Write(b)
+	}))
+	mux.HandleFunc("/api/save", guard(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != "POST" {
+			http.Error(w, "POST", 405)
+			return
+		}
+		b, err := io.ReadAll(io.LimitReader(r.Body, 200<<20))
+		if err != nil || !json.Valid(b) {
+			http.Error(w, "잘못된 자료", 400)
+			return
+		}
+		mu.Lock()
+		defer mu.Unlock()
+		if err := writeAtomic(dataFile, b); err != nil {
+			http.Error(w, "저장 실패: "+err.Error(), 500)
+			return
+		}
+		backup(b)
+		w.Write([]byte("ok"))
+	}))
+	mux.HandleFunc("/api/file", guard(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != "POST" {
+			http.Error(w, "POST", 405)
+			return
+		}
+		b, err := io.ReadAll(io.LimitReader(r.Body, 200<<20))
+		if err != nil {
+			http.Error(w, err.Error(), 400)
+			return
+		}
+		p := uniquePath(exportDir, safeName(r.URL.Query().Get("name")))
+		if err := os.WriteFile(p, b, 0o644); err != nil {
+			http.Error(w, "저장 실패: "+err.Error(), 500)
+			return
+		}
+		json.NewEncoder(w).Encode(map[string]string{"name": filepath.Base(p), "path": p})
+	}))
+	mux.HandleFunc("/api/version", guard(func(w http.ResponseWriter, r *http.Request) {
+		json.NewEncoder(w).Encode(map[string]string{"version": Version, "repo": Repo})
+	}))
+	mux.HandleFunc("/api/update/check", guard(func(w http.ResponseWriter, r *http.Request) {
+		json.NewEncoder(w).Encode(checkUpdate())
+	}))
+	mux.HandleFunc("/api/update/apply", guard(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != "POST" {
+			http.Error(w, "POST", 405)
+			return
+		}
+		info := checkUpdate()
+		if !info.Newer || info.URL == "" {
+			http.Error(w, "새 버전이 없습니다", 400)
+			return
+		}
+		if err := applyUpdate(info.URL); err != nil {
+			http.Error(w, "업데이트 실패: "+err.Error(), 500)
+			return
+		}
+		w.Write([]byte("ok"))
+		go func() {
+			time.Sleep(500 * time.Millisecond)
+			os.Remove(lock)
+			restartSelf()
+			os.Exit(0)
+		}()
+	}))
+	mux.HandleFunc("/api/claude/check", guard(func(w http.ResponseWriter, r *http.Request) {
+		v, err := claudeVersion()
+		if err != nil {
+			json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": err.Error()})
+			return
+		}
+		json.NewEncoder(w).Encode(map[string]any{"ok": true, "version": v})
+	}))
+	mux.HandleFunc("/api/claude", guard(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != "POST" {
+			http.Error(w, "POST", 405)
+			return
+		}
+		b, _ := io.ReadAll(io.LimitReader(r.Body, 1<<20))
+		out, err := runClaude(string(b))
+		if err != nil {
+			http.Error(w, err.Error(), 500)
+			return
+		}
+		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+		w.Write([]byte(out))
+	}))
+	mux.HandleFunc("/api/openurl", guard(func(w http.ResponseWriter, r *http.Request) {
+		u := r.URL.Query().Get("u")
+		if strings.HasPrefix(u, "https://github.com/") || strings.HasPrefix(u, "https://claude.ai") || strings.HasPrefix(u, "https://code.claude.com") || strings.HasPrefix(u, "https://docs.claude.com") || strings.HasPrefix(u, "https://console.anthropic.com") {
+			openURL(u)
+		}
+		w.Write([]byte("ok"))
+	}))
+	mux.HandleFunc("/api/open", guard(func(w http.ResponseWriter, r *http.Request) {
+		openFolder(exportDir)
+		w.Write([]byte("ok"))
+	}))
+	srv := &http.Server{Handler: mux}
+	go srv.Serve(ln)
+
+	browserDone := make(chan struct{})
+	go func() { openWindow(url, true); close(browserDone) }()
+
+	start := time.Now()
+	for {
+		time.Sleep(2 * time.Second)
+		mu.Lock()
+		lp, ok := lastPing, pinged
+		mu.Unlock()
+		if !ok && time.Since(start) > 90*time.Second {
+			break
+		}
+		if ok && time.Since(lp) > 20*time.Second {
+			break
+		}
+		if headless() && time.Since(start) > 3*time.Hour {
+			break
+		}
+	}
+	_ = browserDone
+	srv.Close()
+}
