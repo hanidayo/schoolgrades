@@ -48,6 +48,11 @@ function examKey(ex) { return 'ex.' + ex.key; }
 
 /* --- 영역 점수 --- */
 function calcArea(area, sc) {
+  const out = calcAreaItems(area, sc);
+  if (out.score == null && area.type !== 'direct') { const ov = num(sc[area.id + '.score']); if (ov != null) { out.score = ov; out.incomplete = false; out.fromScore = true; } }
+  return out;
+}
+function calcAreaItems(area, sc) {
   const out = { id: area.id, name: area.name, max: +area.max, type: area.type, items: [], score: null, incomplete: false, band: null, sum: null };
   if (area.type === 'scale' || area.type === 'sum') {
     let sum = 0, filled = 0, imax = 0;
@@ -108,6 +113,19 @@ function computeTerm(term) {
     r.rel = g;
   }
   return res;
+}
+/* 아무 점수로나 석차등급 매기기 (중간석차 백분율) */
+function rankBy(list, get, cuts) {
+  const pool = list.map(r => ({ r, v: get(r) })).filter(x => x.v != null && !isNaN(x.v)); const N = pool.length; const out = {};
+  pool.forEach(x => {
+    const greater = pool.filter(o => o.v > x.v + 1e-9).length, ties = pool.filter(o => Math.abs(o.v - x.v) < 1e-9).length;
+    const rank = greater + 1, pct = (rank + (ties - 1) / 2) / N * 100; let g = cuts.length + 1;
+    for (let i = 0; i < cuts.length; i++) if (pct <= +cuts[i] + 1e-9) { g = i + 1; break; }
+    out[x.r.sid] = { v: x.v, rank, ties, N, pct, rel: g };
+  });
+  const gradeCuts = []; for (let g = 1; g <= cuts.length + 1; g++) { const xs = Object.values(out).filter(o => o.rel === g).map(o => o.v); gradeCuts.push({ g, n: xs.length, min: xs.length ? Math.min(...xs) : null, max: xs.length ? Math.max(...xs) : null }); }
+  const avg = N ? pool.reduce((a, x) => a + x.v, 0) / N : null;
+  return { map: out, N, cuts: gradeCuts, avg };
 }
 function rosterSorted(term) { return [...term.roster].sort((a, b) => a.cls - b.cls || a.no - b.no); }
 function classesOf(term) { return [...new Set(term.roster.map(e => e.cls))].sort((a, b) => a - b); }

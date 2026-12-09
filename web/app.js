@@ -1,10 +1,10 @@
 /* ===== 교사용 앱 ===== */
 const LS = 'scorecheck.v1';
-const APP_VERSION = '1.0', APP_REPO = 'hanidayo/schoolgrades', APP_AUTHOR = 'hanidayo';
+const APP_VERSION = '1.1', APP_REPO = 'hanidayo/schoolgrades', APP_AUTHOR = 'hanidayo';
 let UPDATE = null;
 const API = (() => { try { return location.protocol.startsWith('http') ? new URLSearchParams(location.search).get('t') : null; } catch (e) { return null; } })();
 let DB = null, KEY = null, SALT = null;
-const UI = { tab: 'view', sid: null, cls: null, gridCls: 'all', inSub: 'grid', outSub: 'neis', vCls: 'all', vSort: 'hb', vDir: 1, vQ: '' };
+const UI = { tab: 'view', sid: null, cls: null, gridCls: 'all', inSub: 'grid', outSub: 'neis', vCls: 'all', vSort: 'hb', vDir: 1, vQ: '', vBasis: 'total' };
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
 const app = () => document.getElementById('app');
@@ -215,15 +215,25 @@ function navRow(e, extra = '') {
 function bindNav() { const p = $('#prevB'), n = $('#nextB'); if (p) p.onclick = () => moveStudent(-1); if (n) n.onclick = () => moveStudent(1); }
 
 /* ======================= 전체 성적 조회 ======================= */
+function rankBasisList(cfg) { return [['total', '학기말 환산'], ...cfg.exams.map(x => ['ex:' + x.key, x.name])]; }
+function rankFor(t, R, basis) {
+  const all = Object.values(R);
+  const get = basis === 'total' ? (r => r.complete ? r.rankVal : null) : (r => { const x = r.exams.find(e => 'ex:' + e.key === basis); return x ? x.raw : null; });
+  return rankBy(all, get, t.config.rankCuts);
+}
 function renderView() {
   const t = T(), cfg = t.config, m = $('#main');
   if (!t.roster.length) { m.innerHTML = emptyHelp(); bindEmpty(); return; }
   const R = computeTerm(t), cls = classesOf(t);
+  const bases = rankBasisList(cfg); if (!bases.some(b => b[0] === UI.vBasis)) UI.vBasis = 'total';
+  const bName = bases.find(b => b[0] === UI.vBasis)[1];
+  const RK = rankFor(t, R, UI.vBasis);
   const cols = [['hb', '학번'], ['name', '이름'], ...cfg.areas.map(a => ['a:' + a.id, `${a.name}<br><small class="muted">${fmt(a.max)}</small>`]), ['perf', `수행 합계<br><small class="muted">${fmt(cfg.areas.reduce((x, a) => x + (+a.max || 0), 0))}</small>`],
-    ...cfg.exams.map(x => ['ex:' + x.key, `${x.name}<br><small class="muted">${fmt(x.max)}</small>`]), ['total', '학기말<br>환산'], ['abs', '예상<br>성취도'], ['rank', '석차'], ['rel', '석차<br>등급']];
+    ...cfg.exams.map(x => ['ex:' + x.key, `${x.name}<br><small class="muted">${fmt(x.max)}</small>`]), ['total', '학기말<br>환산'], ['abs', '예상<br>성취도'], ['rank', `석차<br><small class="muted">${esc(bName)}</small>`], ['rel', `석차등급<br><small class="muted">${esc(bName)} ⌄</small>`]];
   const val = (r, k) => {
     if (k === 'hb') return +r.hb; if (k === 'name') return sname(r.sid); if (k === 'perf') return r.areas.some(a => a.score != null) ? r.perfSum : null;
-    if (k === 'total' || k === 'abs') return r.complete ? r.total : null; if (k === 'rank' || k === 'rel') return r.rank ?? null;
+    if (k === 'total' || k === 'abs') return r.complete ? r.total : null;
+    if (k === 'rank' || k === 'rel') { const x = RK.map[r.sid]; return x ? x.rank : null; }
     if (k.startsWith('a:')) { const a = r.areas.find(x => x.id === k.slice(2)); return a ? a.score : null; }
     if (k.startsWith('ex:')) { const x = r.exams.find(e => e.key === k.slice(3)); return x ? x.raw : null; }
   };
@@ -231,26 +241,56 @@ function renderView() {
   const k = UI.vSort, dir = UI.vDir, desc = ['perf', 'total', 'abs'].includes(k) || k.startsWith('a:') || k.startsWith('ex:');
   list.sort((p, q) => { const a = val(p, k), b = val(q, k); if (a == null && b == null) return +p.hb - +q.hb; if (a == null) return 1; if (b == null) return -1;
     const c = typeof a === 'string' ? a.localeCompare(b, 'ko') : a - b; return (desc ? -c : c) * dir || +p.hb - +q.hb; });
+  // 화면에 보이는 순서가 커지는 쪽(오름차순)인지: 점수류는 큰 값이 위(내림)가 기본, 석차는 1등이 위(오름)가 기본
+  const isAsc = desc ? dir < 0 : dir > 0;
   const cell = (r, k) => {
     if (k === 'hb') return r.hb;
     if (k === 'name') return `<button data-go="${r.sid}">${esc(sname(r.sid))}</button>`;
     if (k === 'abs') return r.abs ? `<span class="tag ${r.abs}">${r.abs}</span>` : (r.any ? '<span class="tag">미확정</span>' : '');
     if (k === 'total') return r.complete ? fmt(r.totalR, cfg.round.decimals) : (r.any ? `<span class="muted">${fmt(r.total, 1)}</span>` : '');
-    if (k === 'rank') return r.rank ? `${r.rank}<small class="muted">/${r.N}</small>` : '';
-    if (k === 'rel') return r.rel ? `<b>${r.rel}</b>` : '';
+    if (k === 'rank') { const x = RK.map[r.sid]; return x ? `${x.rank}<small class="muted">/${x.N}</small>` : ''; }
+    if (k === 'rel') { const x = RK.map[r.sid]; return x ? `<span class="gtag g${x.rel}">${x.rel}</span>` : ''; }
     if (k.startsWith('ex:')) { const x = r.exams.find(e => e.key === k.slice(3)); const sc = (t.scores[r.sid] || {})['ex.' + x.key]; return x.raw != null ? fmt(x.raw) : (sc ? `<span class="warn">${esc(sc)}</span>` : ''); }
     const v = val(r, k); return v == null ? '' : fmt(v);
   };
   const avg = (k) => { const xs = list.map(r => val(r, k)).filter(x => typeof x === 'number'); return xs.length ? fmt(xs.reduce((a, b) => a + b, 0) / xs.length, 1) : ''; };
+  const arrow = (c) => k !== c ? '' : `<span class="sarr ${isAsc ? 'asc' : 'desc'}" title="${isAsc ? '오름차순' : '내림차순'}">${isAsc ? '▲' : '▼'}</span>`;
+  const showCuts = k === 'rel' || k === 'rank';
+  const unit = UI.vBasis === 'total' ? '점(환산)' : '점';
+  const cutsHtml = showCuts ? `<section class="clay panel cutbox"><div class="row between"><div class="row"><h3 style="margin:0">등급 기준</h3>
+      <div class="seg dent">${bases.map(([v, n]) => `<button data-basis="${v}" class="${UI.vBasis === v ? 'on' : ''}">${esc(n)}</button>`).join('')}</div></div>
+      <span class="note">대상 ${RK.N}명${RK.avg != null ? ` · 평균 ${fmt(RK.avg, 1)}` : ''} · 명단 전체(모든 반) 기준${UI.vBasis === 'total' ? '' : ' · 참고용 (실제 등급은 학기말 환산으로 정해짐)'}</span></div>
+      ${RK.N ? `<div class="cuts">${RK.cuts.map(c => `<div class="cut g${c.g}"><b>${c.g}등급</b><span class="cv">${c.min == null ? '–' : `${fmt(c.min, 2)} ${unit} 이상`}</span><small>${c.n}명${c.max != null ? ` · 최고 ${fmt(c.max, 2)}` : ''}</small></div>`).join('')}</div>`
+        : `<p class="note">${esc(bName)} 점수가 입력된 학생이 없습니다.</p>`}</section>` : '';
   m.innerHTML = pageHead('전체 성적 조회', `<div class="search" style="width:220px"><input id="vq" placeholder="학번·이름 찾기" value="${esc(UI.vQ)}" autocomplete="off"></div>
-      <div class="seg dent">${[['all', '전체'], ...cls.map(c => [String(c), c + '반'])].map(([v, n]) => `<button data-vc="${v}" class="${String(UI.vCls) === v ? 'on' : ''}">${n}</button>`).join('')}</div>`, `${list.length}명 · 제목을 누르면 정렬, 다시 누르면 반대로 · 이름을 누르면 학생별 조회`)
-    + `<div class="clay stwrap"><table class="stbl"><thead><tr>${cols.map(([c, n]) => `<th data-sort="${c}" class="${k === c ? 'on' : ''}">${n}${k === c ? (dir > 0 ? ' ▾' : ' ▴') : ''}</th>`).join('')}</tr></thead>
+      <div class="seg dent">${[['all', '전체'], ...cls.map(c => [String(c), c + '반'])].map(([v, n]) => `<button data-vc="${v}" class="${String(UI.vCls) === v ? 'on' : ''}">${n}</button>`).join('')}</div>`, `${list.length}명 · 제목을 누르면 정렬, 다시 누르면 반대로 · 석차등급을 누르면 등급 기준(학기말·시험별) 선택 · 이름을 누르면 학생별 조회`)
+    + cutsHtml
+    + `<div class="clay stwrap"><table class="stbl"><thead><tr>${cols.map(([c, n]) => `<th data-sort="${c}" class="${k === c ? 'on' : ''}"><span class="thl">${n}</span>${arrow(c)}</th>`).join('')}</tr></thead>
       <tbody>${list.map(r => `<tr>${cols.map(([c]) => `<td class="${c === 'name' ? 'nm' : ''}">${cell(r, c)}</td>`).join('')}</tr>`).join('')}</tbody>
       <tfoot><tr>${cols.map(([c], i) => `<td>${i === 0 ? '평균' : ['hb', 'name', 'abs', 'rank', 'rel'].includes(c) ? '' : avg(c === 'total' ? 'total' : c)}</td>`).join('')}</tr></tfoot></table></div>`;
-  $$('[data-sort]').forEach(th => th.onclick = () => { const c = th.dataset.sort; if (UI.vSort === c) UI.vDir = -UI.vDir; else { UI.vSort = c; UI.vDir = 1; } renderView(); });
+  $$('[data-sort]').forEach(th => th.onclick = (ev) => {
+    const c = th.dataset.sort;
+    if (c === 'rel') { basisMenu(th, bases); return; }
+    if (UI.vSort === c) UI.vDir = -UI.vDir; else { UI.vSort = c; UI.vDir = 1; } renderView();
+  });
+  $$('[data-basis]').forEach(b => b.onclick = () => { UI.vBasis = b.dataset.basis; renderView(); });
   $$('[data-vc]').forEach(b => b.onclick = () => { UI.vCls = b.dataset.vc; renderView(); });
   $$('[data-go]').forEach(b => b.onclick = () => { UI.sid = b.dataset.go; UI.tab = 'counsel'; renderApp(); });
   const q = $('#vq'); q.oninput = () => { UI.vQ = q.value.trim(); const pos = q.selectionStart; renderView(); const nq = $('#vq'); nq.focus(); nq.setSelectionRange(pos, pos); };
+}
+function basisMenu(th, bases) {
+  document.querySelectorAll('.bmenu').forEach(x => x.remove());
+  const r = th.getBoundingClientRect(); const mnu = document.createElement('div'); mnu.className = 'clay bmenu';
+  mnu.style.top = (r.bottom + 6) + 'px'; mnu.style.left = Math.max(10, Math.min(window.innerWidth - 230, r.right - 220)) + 'px';
+  const sortedRel = UI.vSort === 'rel';
+  mnu.innerHTML = `<div class="note b" style="padding:4px 10px 6px">석차등급 기준</div>${bases.map(([v, n]) => `<button data-b="${v}" class="${UI.vBasis === v ? 'on' : ''}">${esc(n)}${UI.vBasis === v ? ' ✓' : ''}</button>`).join('')}
+    ${sortedRel ? '<div class="sep"></div><button data-flip>정렬 방향 바꾸기</button>' : ''}`;
+  document.body.appendChild(mnu);
+  const close = () => { mnu.remove(); document.removeEventListener('mousedown', out, true); };
+  const out = (e) => { if (!mnu.contains(e.target)) close(); };
+  setTimeout(() => document.addEventListener('mousedown', out, true), 0);
+  mnu.querySelectorAll('[data-b]').forEach(b => b.onclick = () => { UI.vBasis = b.dataset.b; if (UI.vSort !== 'rel') { UI.vSort = 'rel'; UI.vDir = 1; } close(); renderView(); });
+  const f = mnu.querySelector('[data-flip]'); if (f) f.onclick = () => { UI.vDir = -UI.vDir; close(); renderView(); };
 }
 
 /* ======================= 학생별 조회 (상담 대시보드) ======================= */
@@ -386,11 +426,13 @@ function renderImportHub() {
   $('#main').innerHTML = pageHead('성적 입력', subSeg('inSub', [['grid', '성적표'], ['import', '불러오기 · 나이스 자료']])) + `<div style="display:flex;flex-direction:column;gap:16px">
     <section class="clay lrow" id="d1"><div class="lt"><span class="lh">수행평가 엑셀</span><p class="note">반·번호·이름과 항목 점수를 열 제목으로 찾아 넣습니다. 명단에 없는 학생은 새로 추가됩니다. 파일을 여기에 끌어다 놓아도 됩니다.</p></div><label class="btn primary">파일 고르기<input type="file" id="i1" accept=".xlsx,.csv,.txt,.tsv" hidden></label><button class="btn" id="i1p">표 붙여넣기</button></section>
     <section class="clay lrow" id="d2"><div class="lt"><span class="lh">나이스 정기고사 점수</span><p class="note">나이스 <b>[정기시험조회/통계 → 정기시험조회 → 교과목별일람표조회-전체학급]</b>에서 내려받은 엑셀을 그대로 넣으세요. 고사(중간·기말)와 만점을 자동으로 읽습니다. 끌어다 놓기 가능.</p></div><label class="btn primary">일람표 파일 고르기<input type="file" id="i2" accept=".xlsx,.csv" hidden></label></section>
+    <section class="clay lrow" id="d4"><div class="lt"><span class="lh">나이스 수행평가 점수</span><p class="note">나이스에 등록된 수행평가 <b>영역 점수</b>를 넣습니다. 나이스에서 내려받은 <b>수행평가 일괄등록 양식</b>(과목·반·번호·성명·영역 열)이나 반×번호 일람표 엑셀을 그대로 넣으세요. 영역 제목이 [설정]의 나이스 영역명과 같으면 자동으로 연결됩니다. 세부 항목 점수가 없는 학생은 이 영역 점수로 계산합니다. 끌어다 놓기 가능.</p></div><label class="btn primary">파일 고르기<input type="file" id="i6" accept=".xlsx,.csv" hidden></label></section>
     <section class="clay lrow" id="d3"><div class="lt"><span class="lh">학생 명단</span><p class="note">반·번호·이름만 있는 명단 파일이나 표를 불러옵니다. 한 명씩 넣으려면 [학생 추가].</p></div><label class="btn">파일 고르기<input type="file" id="i4" accept=".xlsx,.csv,.txt,.tsv" hidden></label><button class="btn" id="i4p">표 붙여넣기</button><button class="btn" id="i5">학생 추가</button></section></div>`;
   bindSeg();
   const any = (fs) => importFile(fs[0]);
   $('#i1').onchange = (e) => any(e.target.files); $('#i4').onchange = (e) => any(e.target.files);
   $('#i2').onchange = (e) => pickNeisExam(e.target.files[0]);
+  $('#i6').onchange = (e) => any(e.target.files); dropify($('#d4'), any);
   $('#i1p').onclick = () => openImporter(true); $('#i4p').onclick = () => openImporter(true); $('#i5').onclick = () => editStudent(null);
   dropify($('#d1'), any); dropify($('#d3'), any); dropify($('#d2'), (fs) => pickNeisExam(fs[0]));
 }
@@ -406,7 +448,7 @@ function updateComputed() {
   const t = T(), R = computeTerm(t);
   $$('#grid tbody tr').forEach(tr => {
     const r = R[tr.dataset.sid]; if (!r) return;
-    r.areas.forEach(a => { const td = $(`td[data-c="a:${a.id}"]`, tr); if (td) td.innerHTML = a.score == null ? '' : `<b>${fmt(a.score)}</b>${a.band ? ` <small class="muted">${a.band}</small>` : ''}`; });
+    r.areas.forEach(a => { const td = $(`td[data-c="a:${a.id}"]`, tr); if (td) td.innerHTML = a.score == null ? '' : `<b>${fmt(a.score)}</b>${a.band ? ` <small class="muted">${a.band}</small>` : ''}${a.fromScore ? ' <small class="muted" title="세부 항목 없이 영역 점수로 입력됨">영역</small>' : ''}`; });
     $('td[data-c="perf"]', tr).textContent = r.areas.some(a => a.score != null) ? fmt(r.perfSum) : '';
     $('td[data-c="total"]', tr).textContent = r.any ? fmt(r.complete ? r.totalR : r.total, r.complete ? t.config.round.decimals : 2) : '';
     $('td[data-c="abs"]', tr).innerHTML = r.abs ? `<span class="tag ${r.abs}">${r.abs}</span>` : '';
@@ -446,8 +488,8 @@ function parseNeisExam(sheets) {
   for (const sh of sheets) {
     const rows = sh.rows; const hr = rows.findIndex(r => r && normH(r[0]) === '반번호'); if (hr < 0) continue;
     const head = rows[hr]; const cols = []; head.forEach((v, c) => { if (c > 0 && num(v) != null) cols.push([c, num(v)]); });
-    const info = { exam: '', max: null, subject: '', cells: [] };
-    rows.slice(0, hr).forEach(r => (r || []).forEach(v => { const t = String(v ?? ''); let m;
+    const info = { exam: '', max: null, subject: '', cells: [], text: '' };
+    rows.slice(0, hr).forEach(r => (r || []).forEach(v => { const t = String(v ?? ''); info.text += ' ' + t; let m;
       if ((m = /고사\s*:\s*(\S+)/.exec(t))) info.exam = m[1]; if ((m = /만점\s*:\s*([\d.]+)/.exec(t))) info.max = +m[1]; if ((m = /교과목\s*:\s*(\S+)/.exec(t))) info.subject = m[1]; }));
     for (let i = hr + 1; i < rows.length; i++) {
       const r = rows[i] || []; const no = num(r[0]); if (no == null) break;
@@ -460,22 +502,27 @@ function parseNeisExam(sheets) {
 }
 function neisExamDialog(info) {
   const t = T(), cfg = t.config;
-  const guess = cfg.exams.find(x => normH(info.exam).includes(normH(x.name).replace('고사', '')) || normH(x.name).includes(normH(info.exam))) || cfg.exams[0];
+  const txt = normH(info.text);
+  const areaGuess = cfg.areas.find(a => (a.neisName && txt.includes(normH(a.neisName))) || txt.includes(normH(a.name)));
+  const exGuess = info.exam ? cfg.exams.find(x => normH(info.exam).includes(normH(x.name).replace('고사', '')) || normH(x.name).includes(normH(info.exam))) : null;
+  const guess = exGuess ? 'ex.' + exGuess.key : areaGuess ? areaGuess.id + '.score' : 'ex.' + cfg.exams[0].key;
+  const guessMax = guess.startsWith('ex.') ? (cfg.exams.find(x => 'ex.' + x.key === guess) || {}).max : (cfg.areas.find(a => a.id + '.score' === guess) || {}).max;
+  const targets = [...cfg.exams.map(x => ['ex.' + x.key, `정기고사 · ${x.name} (만점 ${fmt(x.max)})`]), ...cfg.areas.map(a => [a.id + '.score', `수행평가 · ${a.name} 영역 점수 (만점 ${fmt(a.max)})`])];
   const inRoster = info.cells.filter(c => t.roster.some(e => e.cls === c.cls && e.no === c.no));
   const notRosterCls = [...new Set(info.cells.filter(c => !t.roster.some(e => e.cls === c.cls)).map(c => c.cls))];
   const status = inRoster.filter(c => typeof c.v !== 'number');
-  modal(`<h2>나이스 정기고사 점수 불러오기</h2>
-    <div class="form-grid" style="grid-template-columns:repeat(3,minmax(0,1fr))"><label>파일의 고사<input value="${esc(info.exam || '알 수 없음')}" disabled></label><label>교과목<input value="${esc(info.subject || '-')}" disabled></label>
-    <label>넣을 칸<select id="ne-ex">${cfg.exams.map(x => `<option value="${x.key}" ${x === guess ? 'selected' : ''}>${esc(x.name)} (만점 ${fmt(x.max)})</option>`).join('')}</select></label></div>
+  modal(`<h2>나이스 점수 불러오기</h2>
+    <div class="form-grid" style="grid-template-columns:repeat(3,minmax(0,1fr))"><label>파일의 평가<input value="${esc(info.exam || (areaGuess ? areaGuess.neisName || areaGuess.name : '알 수 없음'))}" disabled></label><label>교과목<input value="${esc(info.subject || '-')}" disabled></label>
+    <label>넣을 칸<select id="ne-ex">${targets.map(([k, n]) => `<option value="${k}" ${k === guess ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></label></div>
     <div class="clay panel" style="margin-top:14px;box-shadow:none;background:var(--bg)">
       <p style="margin:0 0 6px">명단과 맞는 학생 <b>${inRoster.length}</b>명 (점수 ${inRoster.length - status.length}명${status.length ? `, 상태 표시 ${status.length}명` : ''})</p>
       ${notRosterCls.length ? `<p class="note" style="margin:0 0 6px">명단에 없는 반은 건너뜁니다: ${notRosterCls.join(', ')}반</p>` : ''}
-      ${info.max && guess && info.max !== +guess.max ? `<p class="warn" style="margin:0 0 6px">파일 만점(${fmt(info.max)})과 설정 만점이 다릅니다. [설정]에서 확인하세요.</p>` : ''}
+      ${info.max && guessMax != null && info.max !== +guessMax ? `<p class="warn" style="margin:0 0 6px">파일 만점(${fmt(info.max)})과 설정 만점이 다릅니다. [설정]에서 확인하세요.</p>` : ''}
       ${status.length ? `<p class="note" style="margin:0">${status.map(c => `${c.cls}반 ${c.no}번 ${esc(c.v)}`).join(' · ')}<br>전출·자퇴는 건너뛰고, 인정결 등은 그대로 적어 두며 합계는 '미확정'으로 남습니다(인정점은 나이스 처리 후 다시 불러오세요).</p>` : ''}
     </div>
     <div class="row" style="justify-content:flex-end;margin-top:14px"><button class="btn" data-close>취소</button><button class="btn primary" id="ne-go">불러오기</button></div>`, (m, close) => {
     $('#ne-go', m).onclick = () => {
-      const k = 'ex.' + $('#ne-ex', m).value; let n = 0, skip = 0;
+      const k = $('#ne-ex', m).value; let n = 0, skip = 0;
       inRoster.forEach(c => {
         const e = t.roster.find(x => x.cls === c.cls && x.no === c.no); const sc = (t.scores[e.sid] = t.scores[e.sid] || {});
         if (typeof c.v === 'number') { sc[k] = c.v; n++; } else if (/전출|자퇴|전학/.test(c.v)) skip++; else { sc[k] = c.v; n++; }
@@ -499,7 +546,7 @@ function findBlocks(rows) {
 }
 function targetOptions(cfg) {
   const o = [['', '— 무시 —'], ['hb', '학번'], ['cls', '반'], ['no', '번호'], ['name', '이름']];
-  cfg.areas.forEach(a => { if (a.type === 'direct') o.push([a.id + '.score', `${a.name} 점수`]); else a.items.forEach(it => o.push([itemKey(a, it), `${a.name} · ${it.name}`])); });
+  cfg.areas.forEach(a => { if (a.type === 'direct') o.push([a.id + '.score', `${a.name} 점수`]); else { a.items.forEach(it => o.push([itemKey(a, it), `${a.name} · ${it.name}`])); o.push([a.id + '.score', `${a.name} 영역 점수 (나이스 등)`]); } });
   cfg.exams.forEach(ex => o.push([examKey(ex), ex.name]));
   return o;
 }
@@ -507,7 +554,7 @@ function guessTarget(cfg, h) {
   const n = normH(h); if (!n) return '';
   if (n === '학번') return 'hb'; if (n === '반') return 'cls'; if (n === '번호') return 'no'; if (n === '이름' || n === '성명') return 'name';
   for (const a of cfg.areas) {
-    if (a.type === 'direct' && (n === normH(a.name) || n === normH(a.neisName))) return a.id + '.score';
+    if (n === normH(a.neisName) || (a.type === 'direct' && n === normH(a.name))) return a.id + '.score';
     for (const it of (a.items || [])) if (n === normH(it.name)) return itemKey(a, it);
   }
   for (const ex of cfg.exams) { const en = normH(ex.name); if (n === en || n.includes(en) || n.includes(en.replace('고사', '')) || en.includes(n) && n.length >= 2) return examKey(ex); }

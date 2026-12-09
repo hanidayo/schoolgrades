@@ -1,6 +1,6 @@
 {
-  "version": "1.0",
-  "notes": "첫 배포 버전입니다.",
+  "version": "1.1",
+  "notes": "- 전체 성적 조회: [석차등급]을 누르면 등급 기준(학기말 환산 · 중간고사 · 기말고사) 선택\n- 석차·석차등급으로 정렬하면 위쪽에 등급 기준과 1~5등급 컷 점수 표시\n- 정렬 화살표를 더 크게, 제목 아래로 옮기고 오름차순(초록)·내림차순(주황) 색 구분\n- 나이스 수행평가 영역 점수 불러오기 (일괄등록 양식 · 반×번호 일람표)",
   "exe": "https://raw.githubusercontent.com/hanidayo/schoolgrades/main/release/schoolgrades.exe",
   "page": "https://github.com/hanidayo/schoolgrades"
 }
