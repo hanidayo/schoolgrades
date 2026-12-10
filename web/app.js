@@ -1,6 +1,6 @@
 /* ===== 교사용 앱 ===== */
 const LS = 'scorecheck.v1';
-const APP_VERSION = '1.6', APP_REPO = 'hanidayo/schoolgrades', APP_AUTHOR = 'hanidayo';
+const APP_VERSION = '1.0', APP_REPO = 'hanidayo/schoolgrades', APP_AUTHOR = 'hanidayo';
 let UPDATE = null;
 const API = (() => { try { return location.protocol.startsWith('http') ? new URLSearchParams(location.search).get('t') : null; } catch (e) { return null; } })();
 let DB = null, KEY = null, SALT = null;
@@ -151,7 +151,8 @@ function renderApp() {
     ${UPDATE && UPDATE.newer ? `<button class="banner upd" id="updB">새 버전 ${esc(UPDATE.latest)}이 있어요.<br><b>눌러서 업데이트</b></button>` : ''}
     ${KEY ? '' : '<div class="banner">교사 비밀번호가 없어요.<br>[설정 → 보안]에서 정하면<br>자료가 암호화됩니다.</div>'}
     <div class="foot2"><div class="row" style="gap:6px;justify-content:center">
-      <button class="ibtn" id="ghB" title="GitHub (사용법·새 버전)" aria-label="GitHub 열기">${svg('<path d="M9 19c-4.3 1.4-4.3-2.5-6-3m12 5v-3.5c0-1 .1-1.4-.5-2 2.8-.3 5.5-1.4 5.5-6a4.6 4.6 0 0 0-1.3-3.2 4.2 4.2 0 0 0-.1-3.2s-1.1-.3-3.5 1.3a12.3 12.3 0 0 0-6.2 0C6.5 2.8 5.4 3.1 5.4 3.1a4.2 4.2 0 0 0-.1 3.2A4.6 4.6 0 0 0 4 9.5c0 4.6 2.7 5.7 5.5 6-.6.6-.6 1.2-.5 2V21"></path>', 17)}</button>
+      <button class="ibtn" id="ghB" title="GitHub (내려받기·문의)" aria-label="GitHub 열기">${svg('<path d="M9 19c-4.3 1.4-4.3-2.5-6-3m12 5v-3.5c0-1 .1-1.4-.5-2 2.8-.3 5.5-1.4 5.5-6a4.6 4.6 0 0 0-1.3-3.2 4.2 4.2 0 0 0-.1-3.2s-1.1-.3-3.5 1.3a12.3 12.3 0 0 0-6.2 0C6.5 2.8 5.4 3.1 5.4 3.1a4.2 4.2 0 0 0-.1 3.2A4.6 4.6 0 0 0 4 9.5c0 4.6 2.7 5.7 5.5 6-.6.6-.6 1.2-.5 2V21"></path>', 17)}</button>
+      <button class="ibtn" id="helpB" title="사용 설명서" aria-label="사용 설명서">${svg('<circle cx="12" cy="12" r="9"></circle><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6V14"></path><path d="M12 17.5h.01"></path>', 17)}</button>
       ${API ? `<button class="ibtn" id="updC" title="업데이트 확인" aria-label="업데이트 확인">${svg('<path d="M21 12a9 9 0 1 1-2.6-6.4"></path><path d="M21 3v6h-6"></path>', 17)}</button>` : ''}
       ${KEY ? `<button class="ibtn" id="lockBtn" title="잠그기" aria-label="잠그기">${svg('<rect x="4" y="11" width="16" height="10" rx="2"></rect><path d="M8 11V7a4 4 0 0 1 8 0v4"></path>', 17)}</button>` : ''}
     </div><div class="ver">v${APP_VERSION} · 만든 사람 ${APP_AUTHOR}</div><div class="ver" id="savestate"></div></div>
@@ -161,6 +162,7 @@ function renderApp() {
   if (KEY) $('#lockBtn').onclick = lockNow;
   $('#ghB').onclick = () => openURL(`https://github.com/${APP_REPO}`);
   if ($('#updC')) $('#updC').onclick = () => checkUpdate(true);
+  $('#helpB').onclick = () => openURL('https://hanidayo.github.io/schoolgrades/manual/');
   if ($('#updB')) $('#updB').onclick = () => showUpdate();
   if (withList) renderListCol();
   ({ view: renderView, counsel: renderCounsel, input: renderInput, output: renderOutput, memo: renderMemo, check: renderCheck, subject: renderSubject, settings: renderSettings })[UI.tab]();

@@ -1,7 +1,7 @@
 {
-  "version": "1.6",
-  "notes": "- 업데이트 확인·내려받기 안정화: 새 버전이 올라온 직후에도 바로 받아지고, 받은 파일을 검사해 이전 버전이 잘못 설치되지 않게 함\n- ↻(업데이트 확인) 단추는 항상 새로 확인\n- 업데이트 실패 시 이유(폴더 쓰기 권한·백신 등)를 알려 줌\n\nv1.5\n- [설치 창 열기]·[로그인 창 열기] 버튼으로 Claude Code 설치·로그인\n- 명령·주소 옆 복사 단추, 등록 안내 주소를 기본 브라우저로 열기\n- 과목 추가는 사이드바 과목 목록에서만",
+  "version": "1.0",
+  "notes": "첫 정식 버전입니다. 사용 설명서: https://hanidayo.github.io/schoolgrades/manual/",
   "exe": "https://raw.githubusercontent.com/hanidayo/schoolgrades/main/release/schoolgrades.exe",
-  "sha256": "de7592a0e80aa62f876342a8c391acc66517f804d3db071535a08498cb1d3dbb",
+  "sha256": "49bd6e0f45a01ca7bda7fc1fbcbcf8c6e93fe03ea89f69a8a9dba9de68628423",
   "page": "https://github.com/hanidayo/schoolgrades"
 }

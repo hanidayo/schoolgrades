@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>성적 확인 · 사용 설명서</title>
+<style>
+:root{--bg:#E9ECF6;--card:#F6F7FC;--ink:#2C3150;--muted:#5E6584;--acc:#5B7CFA;--line:#DCE1EF}
+*{box-sizing:border-box}html{scroll-behavior:smooth}
+body{margin:0;font-family:"Pretendard","Noto Sans KR","Malgun Gothic",sans-serif;background:var(--bg);color:var(--ink);line-height:1.75;font-size:16px}
+.wrap{display:grid;grid-template-columns:250px minmax(0,1fr);gap:28px;max-width:1240px;margin:0 auto;padding:28px 20px 80px}
+nav{position:sticky;top:20px;align-self:start;background:var(--card);border-radius:24px;padding:20px 16px;box-shadow:8px 8px 20px rgba(140,150,190,.3),-6px -6px 16px rgba(255,255,255,.8);max-height:calc(100vh - 40px);overflow:auto}
+nav b{display:block;font-size:18px;margin:0 6px 10px}
+nav a{display:block;color:var(--ink);text-decoration:none;padding:6px 10px;border-radius:12px;font-size:14.5px}
+nav a:hover{background:#E2E7F7}nav a.sub{padding-left:24px;font-size:13.5px;color:var(--muted)}
+main section{background:var(--card);border-radius:28px;padding:28px 32px;margin-bottom:24px;box-shadow:8px 8px 20px rgba(140,150,190,.3),-6px -6px 16px rgba(255,255,255,.8)}
+h1{font-size:30px;margin:0 0 6px}h2{font-size:23px;margin:0 0 12px;padding-top:4px}h3{font-size:18px;margin:26px 0 8px}
+.lead{color:var(--muted);margin:0 0 4px}
+.step{display:flex;gap:12px;margin:10px 0}.step>i{flex:0 0 28px;height:28px;border-radius:50%;background:var(--acc);color:#fff;font-style:normal;font-weight:700;display:flex;align-items:center;justify-content:center;font-size:14px;margin-top:2px}
+figure{margin:14px 0 22px}figure img{width:100%;border-radius:16px;border:1px solid var(--line);cursor:zoom-in;display:block;background:#fff}
+figcaption{font-size:13.5px;color:var(--muted);margin-top:6px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.tip{background:#EEF2FF;border-radius:16px;padding:12px 16px;font-size:14.5px;margin:12px 0}
+.warn{background:#FFF1E6;border-radius:16px;padding:12px 16px;font-size:14.5px;margin:12px 0;color:#5C2410}
+kbd,code{background:#E6EAF6;border-radius:6px;padding:1px 7px;font-size:14px;font-family:inherit}
+b.m{background:#fff;border:1px solid var(--line);border-radius:8px;padding:0 6px;font-weight:700}
+a.btn{display:inline-block;background:var(--acc);color:#fff;border-radius:999px;padding:10px 22px;text-decoration:none;font-weight:700;margin:6px 8px 6px 0}
+#zoom{position:fixed;inset:0;background:rgba(30,34,60,.85);display:none;align-items:center;justify-content:center;z-index:9;cursor:zoom-out;padding:20px}#zoom img{max-width:100%;max-height:100%;border-radius:12px}
+dl dt{font-weight:700;margin-top:14px}dl dd{margin:4px 0 0}
+@media (max-width:900px){.wrap{grid-template-columns:1fr}nav{position:static;max-height:none}.two{grid-template-columns:1fr}main section{padding:22px 18px}}
+</style></head>
+<body><div class="wrap">
+<nav><b>사용 설명서</b>
+<a href="#start">시작하기</a>
+<a href="#subject">1. 과목 만들기</a><a class="sub" href="#roster">대상 학생 등록</a><a class="sub" href="#config">영역·비율·분할점수</a>
+<a href="#input">2. 성적 넣기</a>
+<a href="#view">3. 성적 보기</a><a class="sub" href="#counsel">학생별 조회·상담</a>
+<a href="#output">4. 나이스·인쇄</a>
+<a href="#memo">5. 메모·세특</a>
+<a href="#check">6. 학생에게 보여 주기</a>
+<a href="#mobile">7. 태블릿으로 가져가기</a><a class="sub" href="#tablet">태블릿에서</a><a class="sub" href="#back">수정 내용 반영</a>
+<a href="#settings">8. 설정</a>
+<a href="#faq">자주 묻는 질문</a>
+</nav>
+<main>
+<section id="start">
+<h1>성적 확인 사용 설명서</h1>
+<p class="lead">수행평가·정기고사 성적을 한곳에서 관리하고, 학생에게는 본인 성적만 보여 주는 교사용 프로그램입니다. 성적 자료는 선생님 컴퓨터에만 저장됩니다. 화면의 학생 이름과 점수는 모두 예시입니다.</p>
+<p><a class="btn" href="https://github.com/hanidayo/schoolgrades/raw/main/release/schoolgrades.zip">프로그램 내려받기 (zip)</a><a class="btn" href="../m/">태블릿 보기 열기</a></p>
+<h3>설치와 실행</h3>
+<div class="step"><i>1</i><div>zip 파일을 오른쪽 클릭 → <b>압축 풀기</b>. 나온 <code>성적확인</code> 폴더를 바탕화면이나 문서 폴더에 둡니다.</div></div>
+<div class="step"><i>2</i><div><code>성적확인.exe</code>를 두 번 누르면 엣지(없으면 크롬) 전용 창으로 열립니다. "Windows의 PC 보호" 창이 뜨면 <b>추가 정보 → 실행</b>을 누르세요.</div></div>
+<div class="step"><i>3</i><div>자료는 exe 옆 <code>성적확인_자료</code> 폴더에 저장됩니다. 이 폴더는 지우지 마세요.</div></div>
+<div class="tip">사이드바 아래 <b class="m">?</b> 단추를 누르면 언제든 이 설명서가 열립니다.</div>
+</section>
+
+<section id="subject">
+<h2>1. 과목 만들기</h2>
+<div class="step"><i>1</i><div>사이드바 위쪽 과목 목록을 열고 맨 아래 <b>＋ 과목 추가…</b>를 고릅니다.</div></div>
+<div class="step"><i>2</i><div>학년도·학기·과목명·학년(학번 첫 자리)을 넣습니다. 이전 과목의 영역·반영 비율·분할점수를 그대로 가져올 수도 있습니다.</div></div>
+<figure><img src="img/01_add.webp" alt="과목 추가 창" loading="lazy"><figcaption>과목 추가 창 — [추가하고 학생 등록]을 누르면 바로 대상 학생 등록 화면으로 넘어갑니다.</figcaption></figure>
+<h3 id="roster">대상 학생 등록</h3>
+<div class="step"><i>3</i><div>[과목 설정 → 대상 학생]의 <b>명렬 입력</b> 칸에 한 줄에 한 명씩 <code>20101 김민준</code> 또는 <code>1 1 김민준</code>(반 번호 이름)을 붙여 넣고 <b>명단에 추가</b>를 누릅니다. 나이스·엑셀 명렬표를 그대로 복사해도 됩니다.</div></div>
+<figure><img src="img/02_roster.webp" alt="명렬 입력" loading="lazy"><figcaption>아래 표에서 학생을 고치거나, 이전 학년도 기록과 연결할 수 있습니다.</figcaption></figure>
+<div class="tip"><b>같은 학생 자동 연결</b> — 같은 학년도의 다른 과목은 학번·이름이 같으면, 다음 학년도는 이름이 같으면(동명이인이 없을 때) 같은 학생으로 묶입니다. 동명이인은 '이전 학년도' 칸의 <b>[연결]</b>로 직접 고르세요. 잘못 묶였으면 <b>[끊기]</b>.</div>
+<h3 id="config">기본 정보 · 반영 비율 · 수행평가 영역 · 분할점수</h3>
+<figure><img src="img/03_basic.webp" alt="기본 정보" loading="lazy"><figcaption>[기본 정보] — 과목명, 나이스 과목 표기, 학교 이름, 과목 목록(열기·삭제).</figcaption></figure>
+<figure><img src="img/04_perf.webp" alt="반영 비율과 수행평가 영역" loading="lazy"><figcaption>[반영 비율·수행평가 영역] — 반영 % 합계가 100이 되어야 합니다. 영역은 척도형·감점형(○●X)·합산형·직접 입력형 중에서 고릅니다. '산출 방식 설명'을 적으면 학생 화면의 [세부 영역]에 함께 보입니다.</figcaption></figure>
+<figure><img src="img/05_grade.webp" alt="분할점수" loading="lazy"><figcaption>[분할점수·석차등급] — 학기말·중간·기말 분할점수, 최소성취수준 보장 과목, 반올림 기준. 석차등급 비율(10·24·32·24·10%)은 고정이라 참고로만 보여 줍니다.</figcaption></figure>
+</section>
+
+<section id="input">
+<h2>2. 성적 넣기</h2>
+<figure><img src="img/06_grid.webp" alt="성적표" loading="lazy"><figcaption>[성적 입력 → 성적표] — 엑셀처럼 칸에 바로 입력하거나 붙여 넣습니다. 만점을 넘는 값은 빨간색으로 표시됩니다.</figcaption></figure>
+<figure><img src="img/07_import.webp" alt="불러오기" loading="lazy"><figcaption>[성적 입력 → 불러오기 · 나이스 자료] — 파일을 끌어다 놓아도 됩니다.</figcaption></figure>
+<ul>
+<li><b>수행평가 엑셀</b>: 반·번호·이름과 항목 점수를 열 제목으로 찾아 넣습니다.</li>
+<li><b>나이스 정기고사 점수</b>: 나이스 <b>[정기시험조회/통계 → 정기시험조회 → 교과목별일람표조회-전체학급]</b>에서 내려받은 엑셀을 그대로 넣습니다. 고사와 만점을 자동으로 읽습니다.</li>
+<li><b>나이스 수행평가 점수</b>: 수행평가 일괄등록 양식이나 반×번호 일람표. 영역 제목이 '나이스 영역명'과 같으면 자동 연결됩니다.</li>
+</ul>
+<div class="warn">예전 엑셀 형식(.xls)은 읽지 못합니다. 엑셀에서 [다른 이름으로 저장 → Excel 통합 문서(.xlsx)]로 바꿔 주세요.</div>
+</section>
+
+<section id="view">
+<h2>3. 성적 보기</h2>
+<figure><img src="img/08_view.webp" alt="전체 성적 조회" loading="lazy"><figcaption>[전체 성적 조회] — 빨간 상자의 <b>등급 기준</b>에서 학기말 환산·중간·기말을 고르면 석차등급 컷과 성취도(A~E) 인원·비율이 바뀝니다. 제목을 누르면 정렬, 이름을 누르면 학생별 조회로 갑니다.</figcaption></figure>
+<div class="tip">중간고사 뒤 교육청 성취도 비율 보고에 쓰세요. 중간·기말 기준일 때는 비율의 분모를 '응시자 / 수강자 전체' 중에서 고를 수 있습니다. 시험별 등급은 참고용이고, 실제 석차등급은 학기말 환산으로 정해집니다.</div>
+<h3 id="counsel">학생별 조회 · 상담</h3>
+<figure><img src="img/09_counsel.webp" alt="학생별 조회" loading="lazy"><figcaption>한 학생의 수행·정기고사·환산 점수·예상 성취도·석차등급과 그래프, 분포 속 위치, 메모. <kbd>←</kbd> <kbd>→</kbd>로 다음 학생. [상담 자료 인쇄]도 있습니다.</figcaption></figure>
+<figure><img src="img/10_other.webp" alt="다른 과목 보기" loading="lazy"><figcaption><b>[다른 과목 보기]</b> — 같은 학생의 다른 과목과 이전 학년도 성적을 한눈에 봅니다.</figcaption></figure>
+</section>
+
+<section id="output">
+<h2>4. 나이스 일괄등록 · 인쇄</h2>
+<figure><img src="img/11_output.webp" alt="나이스 일괄등록" loading="lazy"><figcaption>[출력 → 나이스 일괄등록] — 반별 수행평가 일괄 등록 파일을 만듭니다. 나이스에서 받은 양식 파일에 채워 넣을 수도 있습니다. 만든 파일은 <code>성적확인_자료\내보낸 파일</code>에 저장됩니다.</figcaption></figure>
+<figure><img src="img/12_slip.webp" alt="확인표 인쇄" loading="lazy"><figcaption>[출력 → 확인표 인쇄] — A4 한 장에 2~10명씩 개별 성적 확인표를 인쇄합니다. 잘라서 나눠 주면 다른 학생 점수가 보이지 않습니다.</figcaption></figure>
+</section>
+
+<section id="memo">
+<h2>5. 메모 · 세특</h2>
+<figure><img src="img/13_memo.webp" alt="메모와 세특" loading="lazy"><figcaption>수업 중 관찰 메모를 쌓아 두고, 그 메모로 과목 세부능력 및 특기사항 초안을 만듭니다. 나이스 바이트 수가 표시됩니다.</figcaption></figure>
+<p>세특 AI는 [설정 → 세특 AI]에서 고릅니다.</p>
+<ul><li><b>무료</b>: 기본 초안을 만들거나, 요청문을 복사해 claude.ai 등에 붙여 넣습니다.</li>
+<li><b>구독(Claude Pro·Max)</b>: [준비 방법]에서 <b>[설치 창 열기] → [로그인 창 열기]</b> 순서로 누르면 됩니다.</li>
+<li><b>API 키</b>: Anthropic API 키를 넣습니다(쓴 만큼 요금).</li></ul>
+<figure><img src="img/21_claude.webp" alt="구독 준비 방법" loading="lazy"><figcaption>명령 옆 복사 단추를 누르면 바로 복사됩니다.</figcaption></figure>
+<div class="warn"><b>개인정보 유출 주의</b> — AI로 보내는 내용은 학교 밖 서버로 전송됩니다. 메모에 학생을 알아볼 수 있는 정보(이름, 학번, 연락처, 건강·가정 형편 등)를 적지 마세요.</div>
+</section>
+
+<section id="check">
+<h2>6. 학생에게 보여 주기</h2>
+<figure><img src="img/14_check.webp" alt="학생 확인" loading="lazy"><figcaption>[학생 확인] — 보여 줄 항목만 고르고 <b>확인 모드 시작</b>.</figcaption></figure>
+<figure><img src="img/15_show.webp" alt="확인 모드" loading="lazy"><figcaption>전체 화면으로 한 학생씩 보여 줍니다. <kbd>←</kbd> <kbd>→</kbd> 다음 학생, <kbd>Space</kbd> 화면 가리기, <kbd>Esc</kbd> 끝내기.</figcaption></figure>
+</section>
+
+<section id="mobile">
+<h2>7. 태블릿으로 가져가기 (아이패드 · 갤럭시탭)</h2>
+<p>교무실 PC의 성적을 암호화해 태블릿으로 옮기고, 교실에서 보여 주거나 고친 뒤 PC에 반영합니다. 태블릿에는 앱 설치가 필요 없습니다.</p>
+<div class="step"><i>1</i><div>처음 한 번 [설정 → 모바일]에서 구글 드라이브나 원드라이브를 연결합니다(아래 <a href="#settings">8. 설정</a>). 클라우드 없이 <b>파일로만</b> 보낼 수도 있습니다.</div></div>
+<div class="step"><i>2</i><div>[학생 확인 → <b>모바일로 보내기</b>]에서 반·보관 기한·보내는 방법을 고르고 <b>만들기</b>.</div></div>
+<div class="two"><figure><img src="img/16_mobsend.webp" alt="모바일로 보내기" loading="lazy"><figcaption>반, 기한(1·2·3·7일), 방법 선택</figcaption></figure>
+<figure><img src="img/17_warn.webp" alt="보안 확인" loading="lazy"><figcaption>보안 주의 사항을 읽고 체크해야 보내집니다</figcaption></figure></div>
+<div class="step"><i>3</i><div>화면의 QR을 태블릿 카메라로 찍습니다. (원드라이브 QR은 1시간 안에 찍으세요. 지나면 [QR 다시 보기])</div></div>
+<figure><img src="img/18_qr.webp" alt="QR" loading="lazy"><figcaption>QR에는 성적을 여는 열쇠가 들어 있습니다. 학생이 볼 수 있는 화면에 띄워 두지 마세요.</figcaption></figure>
+<h3 id="tablet">태블릿에서</h3>
+<div class="two"><figure><img src="img/22_tab_home.webp" alt="태블릿 첫 화면" loading="lazy"><figcaption>파일로 받았다면 [파일로 열기]. 아이패드는 <b>공유 → 홈 화면에 추가</b>를 권합니다.</figcaption></figure>
+<figure><img src="img/23_tab_pin.webp" alt="PIN" loading="lazy"><figcaption>처음 열 때 4~6자리 PIN을 만듭니다. 10분 동안 쓰지 않으면 잠깁니다.</figcaption></figure></div>
+<figure><img src="img/24_tab_view.webp" alt="태블릿 보기" loading="lazy"><figcaption>PC의 학생 확인과 같은 화면. ◀ ▶ 또는 화면을 좌우로 밀어 다음 학생, [가리기]로 가립니다.</figcaption></figure>
+<figure><img src="img/25_tab_edit.webp" alt="태블릿 수정" loading="lazy"><figcaption>[수정] — 점수를 고치면 성취도·등급이 바로 다시 계산되고 기록이 남습니다.</figcaption></figure>
+<h3 id="back">수정 내용을 PC에 반영</h3>
+<div class="step"><i>1</i><div>태블릿 [메뉴 → <b>수정 내용 파일로 보내기</b>] → 공유 메뉴에서 카카오톡 나에게·에어드롭·파일에 저장 등으로 PC에 옮깁니다.</div></div>
+<div class="step"><i>2</i><div>PC 프로그램의 [학생 확인] 화면에 그 파일(<code>.sge</code>)을 끌어다 놓고, 반영할 항목을 골라 <b>고른 항목 반영</b>.</div></div>
+<div class="two"><figure><img src="img/26_tab_menu.webp" alt="태블릿 메뉴" loading="lazy"><figcaption>태블릿 메뉴 — 되돌리기, 지금 잠그기, 기기에서 지우기</figcaption></figure>
+<figure><img src="img/27_apply.webp" alt="PC 반영" loading="lazy"><figcaption>PC에서도 바뀐 점수는 'PC에서도 바뀜'으로 표시되고 처음엔 체크가 꺼져 있습니다</figcaption></figure></div>
+<div class="tip">기한이 지나면 클라우드 파일은 프로그램을 켤 때, 태블릿 자료는 다음에 열 때 자동으로 지워집니다. 기기를 잃어버리면 PC의 보낸 목록에서 <b>[지금 지우기]</b>를 누르세요.</div>
+</section>
+
+<section id="settings">
+<h2>8. 설정</h2>
+<figure><img src="img/19_settings.webp" alt="설정" loading="lazy"><figcaption>[설정] — 세특 AI, 모바일(클라우드 연결), 보안(교사 비밀번호), 데이터(백업).</figcaption></figure>
+<h3>구글 드라이브 · 원드라이브 연결</h3>
+<p>[설정 → 모바일 → <b>등록 방법 보기</b>]의 순서대로 한 번만 등록하면 됩니다. 사이트 주소를 누르면 기본 브라우저로 열리고, 붙여 넣을 주소 옆에는 복사 단추가 있습니다. 개인 계정을 권합니다.</p>
+<figure><img src="img/20_guide.webp" alt="등록 방법" loading="lazy"><figcaption>구글은 '테스트 중'이면 7일마다 다시 연결해야 합니다. 브랜딩에 홈페이지·개인정보처리방침 주소를 넣고 앱을 게시하면 없어집니다.</figcaption></figure>
+<h3>보안</h3>
+<p>비밀번호가 없어도 성적 파일은 이 컴퓨터의 Windows 계정으로 잠가 저장합니다. 같은 컴퓨터를 다른 사람도 쓰면 <b>교사 비밀번호</b>를 정하세요. 비밀번호를 잊으면 복구할 수 없으니 백업 파일을 받아 두세요.</p>
+</section>
+
+<section id="faq">
+<h2>자주 묻는 질문</h2>
+<dl>
+<dt>다른 컴퓨터로 옮기려면?</dt><dd>[설정 → 데이터 → 백업 파일 내려받기]로 받은 파일을 새 컴퓨터에서 [백업 불러오기] 하세요. 자료 폴더만 복사하면 다른 컴퓨터·계정에서는 열리지 않습니다.</dd>
+<dt>새 버전은 어떻게 받나요?</dt><dd>프로그램을 켤 때 새 버전을 확인해 사이드바 아래에 안내합니다. [지금 업데이트]를 누르면 자료는 그대로 두고 프로그램만 바뀝니다. 안 되면 zip을 새로 받아 <code>성적확인.exe</code>만 바꿔 넣으세요.</dd>
+<dt>업데이트가 안 돼요.</dt><dd><code>성적확인</code> 폴더가 Program Files처럼 쓰기가 막힌 곳에 있거나 백신이 막는 경우입니다. 바탕화면·문서로 옮기거나 exe를 직접 바꿔 넣으세요.</dd>
+<dt>예상 등급이 실제와 달라요.</dt><dd>입력된 학생만으로 계산한 예상값입니다. 같은 과목을 듣는 다른 반 점수가 빠져 있으면 달라질 수 있습니다.</dd>
+<dt>문의</dt><dd><a href="https://github.com/hanidayo/schoolgrades/issues">GitHub Issues</a>에 남겨 주세요.</dd>
+</dl>
+</section>
+</main></div>
+<div id="zoom"><img alt=""></div>
+<script>
+const z=document.getElementById('zoom'),zi=z.querySelector('img');
+document.querySelectorAll('figure img').forEach(i=>i.onclick=()=>{zi.src=i.src;z.style.display='flex';});
+z.onclick=()=>{z.style.display='none';};
+document.addEventListener('keydown',e=>{if(e.key==='Escape')z.style.display='none';});
+</script>
+</body></html>
