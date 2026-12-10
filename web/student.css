@@ -68,3 +68,6 @@ body{margin:0;font-family:"Noto Sans KR","Malgun Gothic","맑은 고딕","Apple 
 .show .dash.blind{filter:blur(28px);pointer-events:none;user-select:none}
 .show-hide{max-width:1300px;margin:0 auto;text-align:center;padding:60px 0;font-size:22px;color:var(--muted)}
 .dash.student .c-head .nm{font-size:46px}
+
+.stag{display:inline-block;margin-left:6px;padding:1px 8px;border-radius:999px;background:#FFF1E6;color:#8A3A12;font-size:12px;font-weight:700;vertical-align:middle;white-space:nowrap}
+.stag.ex{background:#FFE0E0;color:#B42323}

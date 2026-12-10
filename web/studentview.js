@@ -46,7 +46,7 @@ function renderDash(v, opt = {}) {
   if (v.abs) badges.push(`<div class="blob abs-${v.abs}"><small>예상 성취도</small><b>${v.abs}</b></div>`);
   if (v.rel) badges.push(`<div class="blob rel"><small>예상 석차등급</small><b>${v.rel}<span>등급</span></b></div>`);
   if (v.showTotal && v.total != null) badges.push(`<div class="dent ring"><small>학기말 환산 합계</small><b>${v.complete ? fmt(v.totalR, v.decimals) : '미확정'}</b>${v.rank ? `<small>석차 ${v.rank}${v.ties > 1 ? `(동점 ${v.ties})` : ''} / ${v.N}</small>` : ''}</div>`);
-  out += card('c-head', `<div class="who"><div class="ttl">${esc(v.title)}${opt.headBtn || ''}</div><div class="hb">${esc(v.hb)}</div><div class="nm h">${esc(v.name)}</div></div><div class="badges">${badges.join('')}</div>`);
+  out += card('c-head', `<div class="who"><div class="ttl">${esc(v.title)}${opt.headBtn || ''}</div><div class="hb">${esc(v.hb)}${v.status ? ` <span class="stag ${v.excluded ? 'ex' : ''}">${esc(v.status)}${v.excluded ? ' · 산출 제외' : ''}</span>` : ''}</div><div class="nm h">${esc(v.name)}</div></div><div class="badges">${badges.join('')}</div>`);
   if (v.areas) {
     const areas = v.areas.map(a => {
       let pop = '';
@@ -68,7 +68,7 @@ function renderDash(v, opt = {}) {
     out += card('c-perf', `<h2 class="h">수행평가</h2><div class="alist">${areas}<div class="arow" style="background:#DCE3FF"><span class="an">수행평가 합계</span><span class="muted sm">반영 ${fmt(v.perfRatio)}% → ${fmt(v.perfConv)}</span><span><b class="pt h">${fmt(v.perfSum)}</b> / ${fmt(v.perfMax)}</span></div></div>`);
   }
   if (v.exams && v.exams.length) {
-    out += card('c-exam', `<h2 class="h">정기고사</h2>${v.exams.map((x, i) => `<div class="bar-row"><div class="br-h"><b>${esc(x.name)}</b><span>${x.raw == null ? dash : `<b class="h big">${fmt(x.raw)}</b> / ${fmt(x.max)}`}</span></div><div class="dent bar"><div style="width:${x.raw == null ? 0 : Math.max(2, x.raw / x.max * 100)}%;background:${['#8FA6FF', '#7DD8B8', '#FFC86B', '#D6C8FF'][i % 4]}"></div></div><div class="muted sm">반영 ${fmt(x.ratio)}% → 환산 ${x.conv == null ? '–' : fmt(x.conv)}</div></div>`).join('')}`);
+    out += card('c-exam', `<h2 class="h">정기고사</h2>${v.exams.map((x, i) => `<div class="bar-row"><div class="br-h"><b>${esc(x.name)}${x.absent ? ` <span class="stag">결시 · ${esc(x.absent)}</span>` : ''}</b><span>${x.raw == null ? dash : `<b class="h big">${fmt(x.raw)}</b> / ${fmt(x.max)}`}</span></div><div class="dent bar"><div style="width:${x.raw == null ? 0 : Math.max(2, x.raw / x.max * 100)}%;background:${['#8FA6FF', '#7DD8B8', '#FFC86B', '#D6C8FF'][i % 4]}"></div></div><div class="muted sm">반영 ${fmt(x.ratio)}% → 환산 ${x.conv == null ? '–' : fmt(x.conv)}</div></div>`).join('')}`);
   }
   if (v.chart) {
     const ser = [{ key: 'me', name: v.name || '학생', color: '#6C8CFF', tc: '#2F45B0', bold: true }];

@@ -76,6 +76,12 @@ function calcAreaItems(area, sc) {
   return out;
 }
 
+/* --- 학적변동 · 결시 (나이스 항목과 같음) --- */
+const STATUS_TYPES = ['입학', '재입학', '편입학', '전입학', '복학', '전출', '휴학', '면제', '유예', '제적', '자퇴', '퇴학', '명예졸업'];
+const STATUS_EXCLUDE = ['전출', '휴학', '면제', '유예', '제적', '자퇴', '퇴학', '명예졸업']; // 산출에서 빼는 학적변동
+const ABSENT_TYPES = ['인정결', '질병결', '미인정결', '기타결'];
+const isExcluded = (st) => !!(st && STATUS_EXCLUDE.includes(st.type));
+
 /* --- 학기 전체 계산 --- */
 function computeTerm(term) {
   const cfg = term.config; const res = {};
@@ -86,14 +92,15 @@ function computeTerm(term) {
     const perfOk = areas.every(a => a.score != null);
     const perfSum = areas.reduce((s, a) => s + (a.score || 0), 0);
     const perfConv = perfMax ? perfSum / perfMax * cfg.perfRatio : 0;
-    const exams = cfg.exams.map(ex => { const raw = num(sc[examKey(ex)]); return { key: ex.key, name: ex.name, max: +ex.max, ratio: +ex.ratio, raw, conv: raw == null ? null : r6(raw / ex.max * ex.ratio) }; });
+    const ab = (term.absent || {})[e.sid] || {}, st = (term.status || {})[e.sid] || null;
+    const exams = cfg.exams.map(ex => { const raw = num(sc[examKey(ex)]); return { key: ex.key, name: ex.name, max: +ex.max, ratio: +ex.ratio, raw, conv: raw == null ? null : r6(raw / ex.max * ex.ratio), absent: ab[ex.key] || '' }; });
     const examsOk = exams.every(x => x.raw != null);
     const any = areas.some(a => a.score != null) || exams.some(x => x.raw != null);
     const total = r6(perfConv + exams.reduce((s, x) => s + (x.conv || 0), 0));
     const complete = perfOk && examsOk && !areas.some(a => a.incomplete);
     const basis = (b) => b === 'raw' ? total : roundN(total, b === 'rounded1' ? 1 : 0);
-    const r = { sid: e.sid, cls: e.cls, no: e.no, hb: hakbun(cfg, e), areas, perfSum: r6(perfSum), perfMax, perfConv: r6(perfConv), perfOk, exams, examsOk, any, total, totalR: roundN(total, cfg.round.decimals), complete };
-    if (complete) {
+    const r = { sid: e.sid, cls: e.cls, no: e.no, hb: hakbun(cfg, e), status: st ? st.type : '', excluded: isExcluded(st), areas, perfSum: r6(perfSum), perfMax, perfConv: r6(perfConv), perfOk, exams, examsOk, any, total, totalR: roundN(total, cfg.round.decimals), complete };
+    if (complete && !r.excluded) {
       const g = basis(cfg.round.gradeBasis); const c = cfg.cutoffs;
       r.abs = g >= c.A ? 'A' : g >= c.B ? 'B' : g >= c.C ? 'C' : g >= c.D ? 'D' : 'E';
       r.rankVal = basis(cfg.round.rankBasis);
@@ -101,7 +108,7 @@ function computeTerm(term) {
     res[e.sid] = r;
   }
   // 석차등급 (중간석차 백분율)
-  const pool = Object.values(res).filter(r => r.complete);
+  const pool = Object.values(res).filter(r => r.complete && !r.excluded);
   const N = pool.length;
   for (const r of pool) {
     const greater = pool.filter(o => o.rankVal > r.rankVal + 1e-9).length;
@@ -116,7 +123,7 @@ function computeTerm(term) {
 }
 /* 아무 점수로나 석차등급 매기기 (중간석차 백분율) */
 function rankBy(list, get, cuts) {
-  const pool = list.map(r => ({ r, v: get(r) })).filter(x => x.v != null && !isNaN(x.v)); const N = pool.length; const out = {};
+  const pool = list.filter(r => !r.excluded).map(r => ({ r, v: get(r) })).filter(x => x.v != null && !isNaN(x.v)); const N = pool.length; const out = {};
   pool.forEach(x => {
     const greater = pool.filter(o => o.v > x.v + 1e-9).length, ties = pool.filter(o => Math.abs(o.v - x.v) < 1e-9).length;
     const rank = greater + 1, pct = (rank + (ties - 1) / 2) / N * 100; let g = cuts.length + 1;
@@ -134,9 +141,10 @@ function achFor(term, R, basis) {
   const cfg = term.config, c = cutoffsFor(cfg, basis); const map = {}, counts = { A: 0, B: 0, C: 0, D: 0, E: 0 }; let N = 0, under = 0;
   const ml = cfg.minLevel || { on: false, pct: 40 };
   Object.values(R).forEach(r => {
+    if (r.excluded) return;
     let v, max;
     if (basis === 'total') { if (!r.complete) return; v = cfg.round.gradeBasis === 'raw' ? r.total : roundN(r.total, cfg.round.gradeBasis === 'rounded1' ? 1 : 0); max = 100; }
-    else { const x = r.exams.find(e => 'ex:' + e.key === basis); if (!x || x.raw == null) return; v = x.raw; max = x.max; }
+    else { const x = r.exams.find(e => 'ex:' + e.key === basis); if (!x || x.raw == null || x.absent) return; v = x.raw; max = x.max; }
     const g = gradeOf(v, c); map[r.sid] = g; counts[g]++; N++;
     if (ml.on && v / max * 100 < +ml.pct - 1e-9) under++;
   });
@@ -165,7 +173,7 @@ function bandCond(b) { return b.op === 'else' ? '그 외' : `${fmt(+b.v)} ${b.op
 function studentView(term, r, name, opt = {}) {
   const cfg = term.config; const teacher = !!opt.teacher;
   const sh = teacher ? Object.assign({}, SHOW_DEFAULT, { chartAvg: true }) : Object.assign(showOf(cfg), opt.show || {});
-  const v = { title: `${term.year}학년도 ${term.sem}학기 ${cfg.subject}`, hb: r.hb, name, cls: r.cls, no: r.no, notice: cfg.student.notice, teacher };
+  const v = { title: `${term.year}학년도 ${term.sem}학기 ${cfg.subject}`, hb: r.hb, name, status: r.status, excluded: r.excluded, cls: r.cls, no: r.no, notice: cfg.student.notice, teacher };
   if (sh.perf) {
     v.areas = r.areas.map((a, i) => {
       const ac = cfg.areas[i];
@@ -183,15 +191,15 @@ function studentView(term, r, name, opt = {}) {
     });
     v.perfSum = r.perfSum; v.perfMax = r.perfMax; v.perfRatio = cfg.perfRatio; v.perfConv = r.perfConv;
   }
-  if (sh.exams) v.exams = r.exams.filter(x => teacher || sh['ex.' + x.key] !== false).map(x => ({ name: x.name, raw: x.raw, max: x.max, ratio: x.ratio, conv: x.conv }));
+  if (sh.exams) v.exams = r.exams.filter(x => teacher || sh['ex.' + x.key] !== false).map(x => ({ name: x.name, raw: x.raw, max: x.max, ratio: x.ratio, conv: x.conv, absent: x.absent }));
   if (sh.total) { v.total = r.total; v.totalR = r.totalR; v.complete = r.complete; v.decimals = cfg.round.decimals; v.showTotal = !!sh.total; }
   if (sh.abs && r.abs) { v.abs = r.abs; v.cutoffs = cfg.cutoffs; }
   if (sh.rel && r.rel) v.rel = r.rel;
   if (teacher && r.rank) { v.rank = r.rank; v.N = r.N; v.ties = r.ties; v.pct = r.pct; }
   if (sh.chart && opt.R) {
-    const all = Object.values(opt.R), cl = all.filter(x => x.cls === r.cls);
+    const all = Object.values(opt.R).filter(x => !x.excluded), cl = all.filter(x => x.cls === r.cls);
     const avg = (arr) => { const xs = arr.filter(x => x != null); return xs.length ? r6(xs.reduce((p, q) => p + q, 0) / xs.length) : null; };
-    const groups = r.exams.map((x, i) => { const g = (o) => { const e = o.exams[i]; return e && e.raw != null ? e.raw / e.max * 100 : null; }; return { label: x.name, me: g(r), cls: avg(cl.map(g)), all: avg(all.map(g)) }; });
+    const groups = r.exams.map((x, i) => { const g = (o) => { const e = o.exams[i]; return e && e.raw != null && (o === r || !e.absent) ? e.raw / e.max * 100 : null; }; return { label: x.name, me: g(r), cls: avg(cl.map(g)), all: avg(all.map(g)) }; });
     const tot = (o) => o.complete ? o.total : null;
     groups.push({ label: '학기말 환산', me: tot(r), cls: avg(cl.map(tot)), all: avg(all.map(tot)) });
     v.chart = { groups, avg: !!sh.chartAvg, clsName: `${r.cls}반 평균` };

@@ -90,7 +90,7 @@ function migrate() {
     c.round = Object.assign({}, d.round, c.round || {}); c.student = Object.assign({ show: {}, seconds: 60 }, d.student, c.student || {});
     c.student.show = c.student.show || {};
     c.cutoffs = c.cutoffs || d.cutoffs; c.cutoffsExam = c.cutoffsExam || {}; c.exams.forEach(x => { if (!c.cutoffsExam[x.key]) c.cutoffsExam[x.key] = Object.assign({}, c.cutoffs); }); c.minLevel = Object.assign({ on: false, pct: 40 }, c.minLevel || {}); c.rankCuts = RANK_CUTS_FIXED.slice(); if (c.subjectNeis === '과목(학점)' || c.subjectNeis === c.subject) c.subjectNeis = ''; c.seteukContext = c.seteukContext || '';
-    t.scores = t.scores || {}; t.roster = t.roster || []; t.seteuk = t.seteuk || {};
+    t.scores = t.scores || {}; t.status = t.status || {}; t.absent = t.absent || {}; t.roster = t.roster || []; t.seteuk = t.seteuk || {};
   });
   if (!DB.terms.find(t => t.id === DB.currentTermId)) DB.currentTermId = DB.terms[0].id;
   Object.values(DB.students).forEach(s => { s.memos = s.memos || []; delete s.code; });
@@ -222,7 +222,7 @@ function bindNav() { const p = $('#prevB'), n = $('#nextB'); if (p) p.onclick = 
 function rankBasisList(cfg) { return [['total', '학기말 환산'], ...cfg.exams.map(x => ['ex:' + x.key, x.name])]; }
 function rankFor(t, R, basis) {
   const all = Object.values(R);
-  const get = basis === 'total' ? (r => r.complete ? r.rankVal : null) : (r => { const x = r.exams.find(e => 'ex:' + e.key === basis); return x ? x.raw : null; });
+  const get = basis === 'total' ? (r => r.complete ? r.rankVal : null) : (r => { const x = r.exams.find(e => 'ex:' + e.key === basis); return x && !x.absent ? x.raw : null; });
   return rankBy(all, get, t.config.rankCuts);
 }
 function renderView() {
@@ -250,21 +250,22 @@ function renderView() {
   const isAsc = desc ? dir < 0 : dir > 0;
   const cell = (r, k) => {
     if (k === 'hb') return r.hb;
-    if (k === 'name') return `<button data-go="${r.sid}">${esc(sname(r.sid))}</button>`;
-    if (k === 'abs') { const g = AC.map[r.sid]; return g ? `<span class="tag ${g}">${g}</span>` : (r.any ? '<span class="tag">미확정</span>' : ''); }
+    if (k === 'name') return `<button data-go="${r.sid}">${esc(sname(r.sid))}</button>${r.status ? `<span class="stag ${r.excluded ? 'ex' : ''}" title="${r.excluded ? '산출 제외' : ''}">${esc(r.status)}</span>` : ''}`;
+    if (k === 'abs') { const g = AC.map[r.sid]; if (g) return `<span class="tag ${g}">${g}</span>`; if (r.excluded) return '<span class="tag">제외</span>'; const xa = isExam && r.exams.find(e => 'ex:' + e.key === UI.vBasis); if (xa && xa.absent) return '<span class="tag">결시</span>'; return r.any ? '<span class="tag">미확정</span>' : ''; }
     if (k === 'total') return r.complete ? fmt(r.totalR, cfg.round.decimals) : (r.any ? `<span class="muted">${fmt(r.total, 1)}</span>` : '');
     if (k === 'rank') { const x = RK.map[r.sid]; return x ? `${x.rank}<small class="muted">/${x.N}</small>` : ''; }
     if (k === 'rel') { const x = RK.map[r.sid]; return x ? `<span class="gtag g${x.rel}">${x.rel}</span>` : ''; }
-    if (k.startsWith('ex:')) { const x = r.exams.find(e => e.key === k.slice(3)); const sc = (t.scores[r.sid] || {})['ex.' + x.key]; return x.raw != null ? fmt(x.raw) : (sc ? `<span class="warn">${esc(sc)}</span>` : ''); }
+    if (k.startsWith('ex:')) { const x = r.exams.find(e => e.key === k.slice(3)); const sc = (t.scores[r.sid] || {})['ex.' + x.key]; return (x.raw != null ? fmt(x.raw) : (sc ? `<span class="warn">${esc(sc)}</span>` : '')) + (x.absent ? ` <span class="stag" title="결시">${esc(x.absent)}</span>` : ''); }
     const v = val(r, k); return v == null ? '' : fmt(v);
   };
-  const allR = Object.values(R), clsR = UI.vCls === 'all' ? null : allR.filter(r => r.cls === +UI.vCls);
-  const avg = (k, arr) => { const xs = arr.map(r => val(r, k)).filter(x => typeof x === 'number'); return xs.length ? fmt(xs.reduce((a, b) => a + b, 0) / xs.length, 1) : ''; };
+  const allR = Object.values(R).filter(r => !r.excluded), clsR = UI.vCls === 'all' ? null : allR.filter(r => r.cls === +UI.vCls);
+  const avg = (k, arr) => { const xs = arr.map(r => k.startsWith('ex:') && (r.exams.find(e => e.key === k.slice(3)) || {}).absent ? null : val(r, k)).filter(x => typeof x === 'number'); return xs.length ? fmt(xs.reduce((a, b) => a + b, 0) / xs.length, 1) : ''; };
   const arrow = (c) => k !== c ? '' : `<span class="sarr ${isAsc ? 'asc' : 'desc'}" title="${isAsc ? '오름차순' : '내림차순'}">${isAsc ? '▲' : '▼'}</span>`;
   const unit = UI.vBasis === 'total' ? '점(환산)' : '점';
   const isExam = UI.vBasis !== 'total';
-  const den = isExam && DB.settings.denMode === 'all' ? t.roster.length : AC.N;
-  const missing = isExam ? t.roster.length - AC.N : 0;
+  const enrolled = Object.values(R).filter(r => !r.excluded).length;
+  const den = isExam && DB.settings.denMode === 'all' ? enrolled : AC.N;
+  const missing = isExam ? enrolled - AC.N : 0;
   const pc = (n) => den ? `${fmt(n / den * 100, 1)}%` : '–';
   const cc = AC.cut; const bMax = isExam ? (cfg.exams.find(x => 'ex:' + x.key === UI.vBasis) || { max: 100 }).max : 100; const pctOf = (v) => r6(v / bMax * 100);
   const achCards = ['A', 'B', 'C', 'D', 'E'].map(g => `<div class="ac ac-${g}${AC.N ? '' : ' empty'}"><div class="ah2"><b>${g}</b><small>${g === 'E' ? `${fmt(cc.D)} 미만` : `${fmt(cc[g])} 이상`}</small></div><div class="ap h">${pc(AC.counts[g])}</div><div class="an2">${AC.counts[g]}명</div></div>`).join('')
@@ -273,14 +274,14 @@ function renderView() {
   const cutsHtml = `<section class="clay panel cutbox"><div class="row between"><div class="row"><h3 style="margin:0">등급 기준</h3>
       <div class="seg dent">${bases.map(([v, n]) => `<button data-basis="${v}" class="${UI.vBasis === v ? 'on' : ''}">${esc(n)}</button>`).join('')}</div>${denSeg}
 </div>
-      <span class="note" style="white-space:nowrap">대상 ${RK.N}명${isExam ? ` / 수강자 ${t.roster.length}명${missing > 0 ? ` (미응시·미입력 ${missing}명)` : ''}` : ''}${RK.avg != null ? ` · 평균 ${fmt(RK.avg, 1)}` : ''}${isExam ? ' · 참고용' : ''}</span></div>
+      <span class="note" style="white-space:nowrap">대상 ${RK.N}명${isExam ? ` / 수강자 ${enrolled}명${missing > 0 ? ` (결시·미입력 ${missing}명)` : ''}` : ''}${enrolled < t.roster.length ? ` · 학적변동 제외 ${t.roster.length - enrolled}명` : ''}${RK.avg != null ? ` · 평균 ${fmt(RK.avg, 1)}` : ''}${isExam ? ' · 참고용' : ''}</span></div>
       <div class="cutgrid" style="grid-template-columns:minmax(0,5fr) minmax(0,${AC.minOn ? 6 : 5}fr)"><div><div class="sub-h">석차등급 컷${RK.N ? '' : `<span class="warn" style="margin-left:10px;font-weight:700">${esc(bName)} 점수가 입력된 학생이 없습니다.</span>`}</div><div class="achs" style="grid-template-columns:repeat(5,minmax(0,1fr))">${RK.cuts.map(c => `<div class="ac g${c.g}${RK.N ? '' : ' empty'}"><div class="ah2"><b>${c.g}등급</b></div><div class="ap h">${c.min == null ? '–' : fmt(c.min, 2)}</div><div class="an2">${c.n}명</div></div>`).join('')}</div></div>
       <div><div class="sub-h">성취도 비율 <small>${isExam ? (DB.settings.denMode === 'all' ? '수강자 전체 대비' : '응시자 대비') + ' · ' : ''}[과목 설정]에서 ${esc(bName)} 분할점수 변경</small></div><div class="achs" style="grid-template-columns:repeat(${AC.minOn ? 6 : 5},minmax(0,1fr))">${achCards}</div></div></div></section>`;
   m.innerHTML = pageHead('전체 성적 조회', `<div class="search" style="width:220px"><input id="vq" placeholder="학번·이름 찾기" value="${esc(UI.vQ)}" autocomplete="off"></div>
       <div class="seg dent">${[['all', '전체'], ...cls.map(c => [String(c), c + '반'])].map(([v, n]) => `<button data-vc="${v}" class="${String(UI.vCls) === v ? 'on' : ''}">${n}</button>`).join('')}</div>`, `${list.length}명 · 제목을 누르면 정렬, 다시 누르면 반대로 · 위 [등급 기준]에서 학기말·시험별 등급을 고를 수 있음 · 이름을 누르면 학생별 조회`)
     + cutsHtml
     + `<div class="clay stwrap"><table class="stbl"><thead><tr>${cols.map(([c, n]) => `<th data-sort="${c}" class="${k === c ? 'on' : ''}"><span class="thl">${n}</span>${arrow(c)}</th>`).join('')}</tr></thead>
-      <tbody>${list.map(r => `<tr data-q="${esc(r.hb + ' ' + sname(r.sid))}">${cols.map(([c]) => `<td class="${c === 'name' ? 'nm' : ''}">${cell(r, c)}</td>`).join('')}</tr>`).join('')}</tbody>
+      <tbody>${list.map(r => `<tr class="${r.excluded ? 'exrow' : ''}" data-q="${esc(r.hb + ' ' + sname(r.sid))}">${cols.map(([c]) => `<td class="${c === 'name' ? 'nm' : ''}">${cell(r, c)}</td>`).join('')}</tr>`).join('')}</tbody>
       <tfoot>${(clsR ? [[`${UI.vCls}반 평균`, clsR], ['전체 평균', allR]] : [['전체 평균', allR]]).map(([lb, arr]) => `<tr>${cols.map(([c], i) => `<td>${i === 0 ? '' : i === 1 ? lb : ['hb', 'name', 'abs', 'rank', 'rel'].includes(c) ? '' : avg(c, arr)}</td>`).join('')}</tr>`).join('')}</tfoot></table></div>`;
   $$('[data-sort]').forEach(th => th.onclick = (ev) => {
     const c = th.dataset.sort;
@@ -335,7 +336,7 @@ function bindEmpty() { $('#eImp').onclick = () => openImporter(); $('#eSet').onc
 function chartTerms(sid) {
   const ts = termsSorted().filter(t => t.roster.some(e => e.sid === sid));
   if (ts.length < 2) return `<div class="note">지금은 이번 학기 기록만 있습니다. [과목 추가]로 다음 학기·학년도 과목을 만들고 같은 학생을 등록하면 학기별 변화가 이어서 그려집니다.</div>`;
-  const rows = ts.map(t => { const R = computeTerm(t); const r = R[sid]; const all = Object.values(R).filter(x => x.examsOk && x.perfOk); return { label: `${t.year}-${t.sem}`, me: r && r.examsOk && r.perfOk ? r.total : null, avg: all.length ? all.reduce((a, b) => a + b.total, 0) / all.length : null, perf: r && r.perfOk ? r.perfSum / r.perfMax * 100 : null }; });
+  const rows = ts.map(t => { const R = computeTerm(t); const r = R[sid]; const all = Object.values(R).filter(x => x.examsOk && x.perfOk && !x.excluded); return { label: `${t.year}-${t.sem}`, me: r && r.examsOk && r.perfOk ? r.total : null, avg: all.length ? all.reduce((a, b) => a + b.total, 0) / all.length : null, perf: r && r.perfOk ? r.perfSum / r.perfMax * 100 : null }; });
   return lineSVG(rows.map(x => x.label), [
     { name: '학기 평균', color: '#A9B0C8', dash: '7 7', values: rows.map(x => x.avg), r: 3.5 },
     { name: '수행 %', color: '#5CC9A7', values: rows.map(x => x.perf), r: 4 },
@@ -343,7 +344,7 @@ function chartTerms(sid) {
   ], { w: 640, h: 250 });
 }
 function chartHist(R, sid) {
-  const vals = Object.values(R).filter(r => r.complete).map(r => r.total); const me = R[sid];
+  const vals = Object.values(R).filter(r => r.complete && !r.excluded).map(r => r.total); const me = R[sid];
   if (!vals.length) return '<div class="note">모든 점수가 입력된 학생이 생기면 분포가 그려집니다.</div>';
   const bins = Array(10).fill(0); vals.forEach(v => bins[Math.min(9, Math.floor(v / 10))]++);
   const W = 640, H = 250, L = 20, B = 34, Tp = 22, mx = Math.max(...bins); const bw = (W - L - 10) / 10;
@@ -367,13 +368,14 @@ function subSeg(key, items) { return `<div class="seg dent" data-seg="${key}">${
 function bindSeg() { $$('[data-seg] button').forEach(b => b.onclick = () => { UI[b.closest('[data-seg]').dataset.seg] = b.dataset.v; renderApp(); }); }
 function renderInput() {
   if (UI.inSub === 'import') return renderImportHub();
+  if (UI.inSub === 'status') return renderStatus();
   const t = T(), cfg = t.config, cls = classesOf(t);
   if (UI.gridCls !== 'all' && !cls.includes(+UI.gridCls)) UI.gridCls = 'all';
   const rows = rosterSorted(t).filter(e => UI.gridCls === 'all' || e.cls === +UI.gridCls);
   const cols = gridCols(cfg);
   const groups = []; cols.forEach(c => { const g = groups[groups.length - 1]; if (g && g.name === c.group) g.n++; else groups.push({ name: c.group, n: 1 }); });
   const marks = [...new Set(cfg.areas.filter(a => a.type === 'deduct').flatMap(a => a.items.flatMap(it => Object.keys(it.marks || {}))))];
-  $('#main').innerHTML = pageHead('성적 입력', subSeg('inSub', [['grid', '성적표'], ['import', '불러오기 · 나이스 자료']])) + `<div class="row between"><div class="row">
+  $('#main').innerHTML = pageHead('성적 입력', subSeg('inSub', [['grid', '성적표'], ['status', '결시·학적변동'], ['import', '불러오기 · 나이스 자료']])) + `<div class="row between"><div class="row">
       <select id="gcls"><option value="all">전체 반</option>${cls.map(c => `<option value="${c}" ${String(c) === String(UI.gridCls) ? 'selected' : ''}>${c}반</option>`).join('')}</select>
       <button class="btn" id="addB">학생 추가</button><label class="btn" style="font-weight:600"><input type="checkbox" id="minOn" ${cfg.minLevel && cfg.minLevel.on ? 'checked' : ''}> 최소성취수준 보장 과목</label></div>
       <div class="note">엑셀에서 여러 칸을 복사해 붙여넣으면 아래·오른쪽으로 채워집니다 · Enter = 아래 칸 · 기호는 목록에서 선택 · 이름 클릭 = 학생 정보 수정 · 만점을 넘는 값은 빨간색</div></div>
@@ -427,7 +429,7 @@ window.addEventListener('dragover', (e) => e.preventDefault());
 window.addEventListener('drop', (e) => e.preventDefault());
 function renderImportHub() {
   const t = T(), cfg = t.config;
-  $('#main').innerHTML = pageHead('성적 입력', subSeg('inSub', [['grid', '성적표'], ['import', '불러오기 · 나이스 자료']])) + `<div style="display:flex;flex-direction:column;gap:16px">
+  $('#main').innerHTML = pageHead('성적 입력', subSeg('inSub', [['grid', '성적표'], ['status', '결시·학적변동'], ['import', '불러오기 · 나이스 자료']])) + `<div style="display:flex;flex-direction:column;gap:16px">
     <section class="clay lrow" id="d1"><div class="lt"><span class="lh">수행평가 엑셀</span><p class="note">반·번호·이름과 항목 점수를 열 제목으로 찾아 넣습니다. 명단에 없는 학생은 새로 추가됩니다. 파일을 여기에 끌어다 놓아도 됩니다.</p></div><label class="btn primary">파일 고르기<input type="file" id="i1" accept=".xlsx,.csv,.txt,.tsv" hidden></label><button class="btn" id="i1p">표 붙여넣기</button></section>
     <section class="clay lrow" id="d2"><div class="lt"><span class="lh">나이스 정기고사 점수</span><p class="note">나이스 <b>[정기시험조회/통계 → 정기시험조회 → 교과목별일람표조회-전체학급]</b>에서 내려받은 엑셀을 그대로 넣으세요. 고사(중간·기말)와 만점을 자동으로 읽습니다. 끌어다 놓기 가능.</p></div><label class="btn primary">일람표 파일 고르기<input type="file" id="i2" accept=".xlsx,.csv" hidden></label></section>
     <section class="clay lrow" id="d4"><div class="lt"><span class="lh">나이스 수행평가 점수</span><p class="note">나이스에 등록된 수행평가 <b>영역 점수</b>를 넣습니다. 나이스에서 내려받은 <b>수행평가 일괄등록 양식</b>(과목·반·번호·성명·영역 열)이나 반×번호 일람표 엑셀을 그대로 넣으세요. 영역 제목이 [과목 설정]의 나이스 영역명과 같으면 자동으로 연결됩니다. 세부 항목 점수가 없는 학생은 이 영역 점수로 계산합니다. 끌어다 놓기 가능.</p></div><label class="btn primary">파일 고르기<input type="file" id="i6" accept=".xlsx,.csv" hidden></label></section>
@@ -1135,4 +1137,29 @@ function askNeisLabel(t) {
       $('#nlY', m).onclick = () => { const { c, l } = val(); if (!c.subject || !c.credit) { toast('과목명과 학점을 넣으세요'); return; } cfg.credit = c.credit; cfg.subjectNeis = l; save(); close(); toast('나이스 과목 표기: ' + l); res(true); };
     });
   });
+}
+
+/* ======================= 결시 · 학적변동 ======================= */
+function renderStatus() {
+  const t = T(), cfg = t.config, cls = classesOf(t);
+  if (UI.gridCls !== 'all' && !cls.includes(+UI.gridCls)) UI.gridCls = 'all';
+  const rows = rosterSorted(t).filter(e => UI.gridCls === 'all' || e.cls === +UI.gridCls);
+  const nEx = t.roster.filter(e => isExcluded(t.status[e.sid])).length;
+  const nAb = t.roster.filter(e => Object.values(t.absent[e.sid] || {}).some(Boolean)).length;
+  const sel = (attr, opts, v) => `<select ${attr}><option value="">${''}</option>${opts.map(o => `<option ${o === v ? 'selected' : ''}>${o}</option>`).join('')}</select>`;
+  $('#main').innerHTML = pageHead('성적 입력', subSeg('inSub', [['grid', '성적표'], ['status', '결시·학적변동'], ['import', '불러오기 · 나이스 자료']])) + `
+    <div class="row between"><div class="row"><select id="gcls"><option value="all">전체 반</option>${cls.map(c => `<option value="${c}" ${String(c) === String(UI.gridCls) ? 'selected' : ''}>${c}반</option>`).join('')}</select>
+      <span class="note">학적변동 ${t.roster.filter(e => (t.status[e.sid] || {}).type).length}명 (산출 제외 ${nEx}명) · 결시 ${nAb}명</span></div></div>
+    <div class="clay panel"><div class="note" style="margin-bottom:10px">
+      • <b>학적변동</b>이 ${STATUS_EXCLUDE.join('·')}이면 그 학생은 석차·등급·성취도 비율·평균 <b>산출에서 빠집니다</b>(점수는 그대로 남음). 입학·재입학·편입학·전입학·복학은 표시만 하고 산출에 넣습니다.<br>
+      • <b>결시</b>를 고른 시험은 그 시험의 응시자 통계(시험별 석차·성취도 비율)에서 빠집니다. 학기말 환산에는 [성적표]에 넣은 점수(학교 규정에 따른 인정점)가 쓰이고, 점수가 비어 있으면 미확정으로 남습니다.</div>
+    ${rows.length ? `<div class="gridwrap"><table class="grid stgrid"><thead><tr><th>학번</th><th>이름</th><th>학적변동</th><th>비고</th>${cfg.exams.map(x => `<th>${esc(x.name)} 결시</th>`).join('')}</tr></thead><tbody>
+    ${rows.map(e => { const st = t.status[e.sid] || {}, ab = t.absent[e.sid] || {}; return `<tr class="${isExcluded(st) ? 'exrow' : ''}"><td>${hakbun(cfg, e)}</td><td>${esc(sname(e.sid))}</td>
+      <td>${sel(`data-st="${e.sid}"`, STATUS_TYPES, st.type || '')}</td><td><input data-stn="${e.sid}" value="${esc(st.note || '')}" title="예) 11/3 전출"></td>
+      ${cfg.exams.map(x => `<td>${sel(`data-ab="${e.sid}|${x.key}"`, ABSENT_TYPES, ab[x.key] || '')}</td>`).join('')}</tr>`; }).join('')}</tbody></table></div>` : '<p class="note">학생이 없습니다.</p>'}</div>`;
+  bindSeg();
+  $('#gcls').onchange = (ev) => { UI.gridCls = ev.target.value; renderApp(); };
+  $$('[data-st]').forEach(el => el.onchange = () => { const sid = el.dataset.st, v = el.value; const st = t.status[sid] || {}; if (v) t.status[sid] = Object.assign(st, { type: v }); else if (st.note) t.status[sid] = { note: st.note }; else delete t.status[sid]; save(); renderApp(); if (STATUS_EXCLUDE.includes(v)) toast(`${sname(sid)} — ${v}: 산출에서 뺐습니다`); });
+  $$('[data-stn]').forEach(el => el.onchange = () => { const sid = el.dataset.stn; const st = t.status[sid] || {}; st.note = el.value.trim(); if (!st.type && !st.note) delete t.status[sid]; else t.status[sid] = st; save(); });
+  $$('[data-ab]').forEach(el => el.onchange = () => { const [sid, k] = el.dataset.ab.split('|'); const ab = (t.absent[sid] = t.absent[sid] || {}); if (el.value) ab[k] = el.value; else delete ab[k]; if (!Object.keys(ab).length) delete t.absent[sid]; save(); });
 }
