@@ -983,7 +983,7 @@ function renderSettings() {
     <div class="row"><input type="password" id="pw1" placeholder="새 비밀번호 (8자 이상)" autocomplete="new-password"><span id="pwStr" class="pwstr"></span><input type="password" id="pw2" placeholder="한 번 더" autocomplete="new-password"><button class="btn primary" id="pwSet">${KEY ? '비밀번호 바꾸기' : '비밀번호 정하기'}</button>${KEY ? '<button class="btn danger" id="pwOff">암호화 해제</button>' : ''}</div>
     <div class="note">${KEY ? '성적·메모가 비밀번호로 암호화되어 저장되고, 프로그램을 열 때마다 비밀번호를 묻습니다.' : API ? '비밀번호가 없어도 성적 파일은 <b>이 컴퓨터의 Windows 계정으로 잠가</b> 저장합니다. 파일만 복사해 다른 컴퓨터나 다른 계정에서 열면 읽을 수 없습니다. 같은 계정으로 로그인한 사람까지 막으려면 비밀번호를 정하세요.' : '비밀번호를 정하면 이 브라우저에 저장되는 성적·메모가 암호화됩니다.'} 비밀번호를 잊으면 복구할 수 없으니 백업 파일을 꼭 받아 두세요.</div></div>
   <div class="clay panel"><h3>데이터</h3><div class="row"><button class="btn" id="bkOut">백업 파일 내려받기</button><label class="btn">백업 불러오기<input type="file" id="bkIn" accept=".json" hidden></label><button class="btn danger" id="wipe">모든 자료 지우기</button></div>
-    <div class="note">자료는 이 컴퓨터의 브라우저 안에만 저장됩니다(인터넷으로 전송되지 않음). 브라우저 기록 삭제 시 함께 지워질 수 있으니 주기적으로 백업하세요. ${KEY ? '백업 파일도 같은 비밀번호로 암호화됩니다.' : ''}</div></div>`;
+    <div class="note">${API ? '자료는 프로그램 옆 <b>성적확인_자료</b> 폴더에 저장됩니다(인터넷으로 전송되지 않음). 매일 자동 백업이 <b>백업</b> 폴더에 최근 30일치 남습니다. [모든 자료 지우기] 뒤에도 그 폴더의 자동 백업은 남으니, 완전히 지우려면 백업 폴더도 지우세요.' : '자료는 이 브라우저 안에만 저장됩니다(인터넷으로 전송되지 않음). 브라우저 기록 삭제 시 함께 지워질 수 있으니 주기적으로 백업하세요.'} ${KEY ? '백업 파일도 같은 비밀번호로 암호화됩니다.' : ''}</div></div>`;
   bindSettings();
 }
 function basisOpts(v) { return [['rounded0', '합계 반올림 정수'], ['rounded1', '합계 소수 첫째 자리'], ['raw', '반올림 없이']].map(([k, n]) => `<option value="${k}" ${v === k ? 'selected' : ''}>${n}</option>`).join(''); }
@@ -1061,7 +1061,15 @@ function bindSettings() {
       DB = data; migrate(); await persist(); toast('백업을 불러왔습니다'); renderApp();
     } catch (err) { toast('불러오기 실패: ' + (err.message || '비밀번호 확인')); }
   };
-  $('#wipe').onclick = () => { if (confirm('모든 학기·성적·메모를 지웁니다. 백업을 받아 두셨나요?') && prompt('확인을 위해 "삭제"라고 입력하세요') === '삭제') { localStorage.removeItem(LS); location.reload(); } };
+  $('#wipe').onclick = async () => {
+    if (!(confirm('모든 과목·학생·성적·메모를 지웁니다. (세특 AI·클라우드 연결 설정은 남습니다) 백업을 받아 두셨나요?') && prompt('확인을 위해 "삭제"라고 입력하세요') === '삭제')) return;
+    clearTimeout(saveTimer);
+    if (!API) { localStorage.removeItem(LS); location.reload(); return; }
+    const keep = Object.assign({}, DB.settings), ms = keep.mob;
+    if (ms && ms.sends) { for (const x of ms.sends) if (!x.deleted && x.p !== 'f' && Date.now() < x.exp) { try { await api(`/api/cloud/delete?p=${x.p}&id=${encodeURIComponent(x.fid)}`, { method: 'POST' }); } catch (e) { } } ms.sends = []; }
+    DB = newDB(); DB.settings = Object.assign(DB.settings || {}, keep); migrate();
+    await persist(); UI.sid = null; UI.cls = null; UI.tab = 'view'; toast('모든 자료를 지웠습니다'); renderApp();
+  };
 }
 
 window.addEventListener("DOMContentLoaded", boot);
