@@ -1,4 +1,4 @@
-/* ===== 모바일·태블릿으로 보내기 / 태블릿 수정 내용 반영 ===== */
+/* ===== 모바일로 보내기 / 모바일 수정 내용 반영 ===== */
 const MOB_PAGE_DEFAULT = 'https://hanidayo.github.io/schoolgrades/m/';
 const PROV = { g: '구글 드라이브', o: '원드라이브', f: '파일로만' };
 const b64url = (u8) => CRYPTO.b64(u8).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
@@ -38,17 +38,17 @@ function openMobileSend() {
   modal(`<h2>모바일로 보내기</h2>
     <p class="note">성적을 암호화한 뒤 보냅니다. 열쇠는 QR(또는 비밀번호)에만 있어서, 클라우드에 올라간 파일만으로는 열 수 없습니다.</p>
     <h3>반</h3>${clsChecks('msC', cls)}
-    <h3>보관 기한 <small>지나면 클라우드 파일과 태블릿 저장분이 지워집니다</small></h3>
+    <h3>보관 기한 <small>지나면 클라우드 파일과 모바일 저장분이 지워집니다</small></h3>
     <div class="seg dent" id="msD">${[1, 2, 3, 7].map(d => `<button data-v="${d}" class="${ms.days === d ? 'on' : ''}">${d}일</button>`).join('')}</div>
     <h3>보내는 방법</h3><div class="seg dent" id="msP">${provs.map(p => `<button data-v="${p}" class="${ms.provider === p ? 'on' : ''}">${PROV[p]}</button>`).join('')}</div>
     <div id="msInfo" class="note" style="margin-top:8px"></div>
-    <div id="msPw" style="display:none;margin-top:10px" class="row"><input type="password" id="msPw1" placeholder="파일 비밀번호 (6자 이상)"><span class="note">태블릿에서 파일을 열 때 입력합니다</span></div>
+    <div id="msPw" style="display:none;margin-top:10px" class="row"><input type="password" id="msPw1" placeholder="파일 비밀번호 (6자 이상)"><span class="note">모바일 기기에서 파일을 열 때 입력합니다</span></div>
     <p class="note">보여 주는 항목은 [학생 확인]에서 고른 그대로입니다. 메모·세특은 보내지 않습니다.</p>
     <div class="row" style="justify-content:flex-end;margin-top:14px"><button class="btn" data-close>취소</button><button class="btn primary" id="msGo">만들기</button></div>`, (m, close) => {
     let p = provs.includes(ms.provider) ? ms.provider : 'f', days = ms.days;
     const info = () => {
       const st = CLOUD && CLOUD[p];
-      $('#msInfo', m).innerHTML = p === 'f' ? '암호화된 파일(.sgm)을 내보내기 폴더에 저장합니다. USB·메신저 등으로 태블릿에 옮긴 뒤 모바일 페이지에서 [파일로 열기].'
+      $('#msInfo', m).innerHTML = p === 'f' ? '암호화된 파일(.sgm)을 내보내기 폴더에 저장합니다. USB·메신저 등으로 모바일 기기로 옮긴 뒤 모바일 페이지에서 [파일로 열기].'
         : st && st.connected ? `<span class="ok">● 연결됨</span> ${esc(st.user || '')} — 올린 뒤 QR을 보여 드립니다.${p === 'o' ? ' 원드라이브 QR은 1시간 안에 찍어야 합니다(지나면 [QR 다시 보기]).' : ''}`
           : `<span class="bad">● 연결 안 됨</span> — [설정 → 모바일]에서 먼저 연결해 주세요.`;
       $('#msPw', m).style.display = p === 'f' ? '' : 'none';
@@ -93,7 +93,7 @@ async function showMobileQR(rec) {
   if (rec.p === 'o') { try { rec.url = (await (await api(`/api/cloud/link?p=o&id=${encodeURIComponent(rec.fid)}`)).json()).url; save(); } catch (e) { toast(e.message, 6000); return; } }
   const link = mobLink(rec);
   let svg; try { svg = QR.svg(link, { ecl: link.length > 900 ? 'L' : 'M', border: 4 }); } catch (e) { toast('QR을 만들지 못했습니다: ' + e.message); return; }
-  modal(`<h2>태블릿 카메라로 찍으세요</h2>
+  modal(`<h2>휴대폰·태블릿 카메라로 찍으세요</h2>
     <div class="qrbox">${svg}</div>
     <p class="note" style="text-align:center">${esc(rec.classes.map(c => c + '반').join(', '))} · ${PROV[rec.p]} · <b>${dt(rec.exp)}까지</b>${rec.p === 'o' ? '<br>원드라이브 주소는 지금부터 1시간 동안 유효합니다.' : ''}<br>이 QR에는 성적을 여는 열쇠가 들어 있습니다. 학생이 볼 수 있는 곳에 띄워 두지 마세요.</p>
     <div class="row" style="justify-content:flex-end"><button class="btn primary" data-close>닫기</button></div>`);
@@ -109,15 +109,15 @@ function bindMobSends(root) {
   const ms = mobSet();
   $$('[data-qr]', root).forEach(b => b.onclick = () => showMobileQR(ms.sends[+b.dataset.qr]));
   $$('[data-mdel]', root).forEach(b => b.onclick = async () => {
-    const s = ms.sends[+b.dataset.mdel]; if (!confirm('클라우드에 올린 파일을 지금 지울까요? 이미 받은 태블릿의 자료는 기한까지 남아 있습니다.')) return;
+    const s = ms.sends[+b.dataset.mdel]; if (!confirm('클라우드에 올린 파일을 지금 지울까요? 이미 받은 모바일 기기의 자료는 기한까지 남아 있습니다.')) return;
     try { await api(`/api/cloud/delete?p=${s.p}&id=${encodeURIComponent(s.fid)}`, { method: 'POST' }); s.deleted = Date.now(); save(); renderApp(); toast('지웠습니다'); } catch (e) { toast(e.message, 6000); }
   });
 }
 
-/* --- 태블릿에서 돌아온 수정 내용 (.sge) --- */
+/* --- 모바일 기기에서 돌아온 수정 내용 (.sge) --- */
 async function importEdits(file) {
   let box; try { box = JSON.parse(await file.text()); } catch (e) { toast('파일을 읽지 못했습니다'); return; }
-  if (!box || box.sg !== 1 || box.kind !== 'edits') { toast('태블릿 수정 내용 파일이 아닙니다'); return; }
+  if (!box || box.sg !== 1 || box.kind !== 'edits') { toast('모바일 수정 내용 파일이 아닙니다'); return; }
   const rec = mobSet().sends.find(s => s.id === box.id);
   if (!rec) { toast('이 프로그램에서 보낸 자료의 수정 내용이 아닙니다 (또는 30일이 지나 열쇠를 지웠습니다)', 6000); return; }
   let data; try { data = await CRYPTO.dec(await crypto.subtle.importKey('raw', unb64url(rec.k), 'AES-GCM', false, ['decrypt']), box); } catch (e) { toast('수정 내용을 풀지 못했습니다'); return; }
@@ -130,16 +130,16 @@ async function importEdits(file) {
     return { ...x, c, st };
   });
   const show = (v) => v === '' || v == null ? '<span class="muted">빈칸</span>' : esc(String(v));
-  modal(`<h2>태블릿 수정 내용 반영</h2>
+  modal(`<h2>모바일 수정 내용 반영</h2>
     <p class="note">${esc(rec.classes.map(c => c + '반').join(', '))} · 보낸 때 ${dt(rec.created)} · 수정 ${rows.length}건. 반영할 것만 고르세요.</p>
-    <div style="max-height:52vh;overflow:auto"><table class="mini" style="width:100%"><tr><th></th><th>학생</th><th>항목</th><th>보낼 때</th><th>태블릿</th><th>지금 PC</th><th>메모</th></tr>
+    <div style="max-height:52vh;overflow:auto"><table class="mini" style="width:100%"><tr><th></th><th>학생</th><th>항목</th><th>보낼 때</th><th>모바일</th><th>지금 PC</th><th>메모</th></tr>
     ${rows.map((r, i) => `<tr class="${r.st === 'conflict' ? 'conf' : ''}"><td>${r.st === 'ok' || r.st === 'conflict' ? `<input type="checkbox" data-ap="${i}" ${r.st === 'ok' ? 'checked' : ''}>` : ''}</td><td>${esc(r.hb)} ${esc(r.name)}</td><td>${esc(r.label)}</td><td>${show(r.ov)}</td><td><b>${show(r.nv)}</b></td><td>${show(r.c)}${r.st === 'conflict' ? '<br><small class="bad">PC에서도 바뀜</small>' : r.st === 'done' ? '<br><small class="ok">이미 반영됨</small>' : r.st === 'none' ? '<br><small class="bad">학생 없음</small>' : ''}</td><td><small>${esc(r.memo || '')}</small></td></tr>`).join('')}</table></div>
     <div class="row" style="justify-content:flex-end;margin-top:14px"><button class="btn" data-close>취소</button><button class="btn primary" id="apGo">고른 항목 반영</button></div>`, (m, close) => {
     $('#apGo', m).onclick = () => {
       const pick = $$('[data-ap]:checked', m).map(x => rows[+x.dataset.ap]); if (!pick.length) { toast('고른 항목이 없습니다'); return; }
-      if (pick.some(r => r.st === 'conflict') && !confirm('PC에서도 바뀐 점수를 태블릿 값으로 덮어씁니다. 계속할까요?')) return;
+      if (pick.some(r => r.st === 'conflict') && !confirm('PC에서도 바뀐 점수를 모바일 값으로 덮어씁니다. 계속할까요?')) return;
       t.editLog = t.editLog || [];
-      for (const r of pick) { setScore(r.sid, r.key, r.nv === '' ? '' : r.nv); t.editLog.unshift({ at: Date.now(), from: '태블릿', sid: r.sid, hb: r.hb, name: r.name, label: r.label, ov: r.c, nv: r.nv, memo: r.memo || '' }); }
+      for (const r of pick) { setScore(r.sid, r.key, r.nv === '' ? '' : r.nv); t.editLog.unshift({ at: Date.now(), from: '모바일', sid: r.sid, hb: r.hb, name: r.name, label: r.label, ov: r.c, nv: r.nv, memo: r.memo || '' }); }
       t.editLog = t.editLog.slice(0, 500); save(); close(); toast(`${pick.length}건을 반영했습니다`); renderApp();
     };
   });
@@ -150,7 +150,7 @@ function editLogHTML() {
   return `<table class="mini" style="width:100%"><tr><th>반영한 때</th><th>학생</th><th>항목</th><th>바뀐 점수</th><th>메모</th></tr>${L.map(x => `<tr><td>${dt(x.at)}</td><td>${esc(x.hb)} ${esc(x.name)}</td><td>${esc(x.label)}</td><td>${esc(v(x.ov))} → <b>${esc(v(x.nv))}</b></td><td><small>${esc(x.memo)}</small></td></tr>`).join('')}</table>`;
 }
 
-/* --- 설정: 모바일·태블릿 --- */
+/* --- 설정: 모바일 --- */
 function mobSettingsHTML() {
   const ms = mobSet(), st = CLOUD || {};
   const stat = (p) => !API ? '<span class="muted">프로그램(exe)에서만 연결할 수 있습니다</span>' : st[p] && st[p].connected ? `<span class="ok">● 연결됨</span> ${esc(st[p].user || '')}` : st[p] && st[p].state === 'wait' ? '<span class="warn-s">● 브라우저에서 로그인 중…</span>' : st[p] && String(st[p].state || '').startsWith('error') ? `<span class="bad">● ${esc(st[p].state.slice(7))}</span>` : '<span class="muted">● 연결 안 됨</span>';
@@ -160,7 +160,7 @@ function mobSettingsHTML() {
     <label>기본 보관 기한<select data-b="S.mob.days" data-t="num">${[1, 2, 3, 7].map(d => `<option value="${d}" ${ms.days === d ? 'selected' : ''}>${d}일</option>`).join('')}</select></label>
     <label>모바일 페이지 주소<input data-b="S.mob.page" data-t="str" value="${esc(ms.page)}"></label></div>
     <h4 class="cl-h">구글 드라이브 ${stat('g')} ${btns('g')}</h4>
-    <div class="form-grid"><label>클라이언트 ID<input data-b="S.mob.g.clientId" data-t="str" value="${esc(ms.g.clientId)}"></label><label>클라이언트 보안 비밀번호<input type="password" data-b="S.mob.g.secret" data-t="str" value="${esc(ms.g.secret)}"></label><label>API 키 (태블릿 내려받기용)<input type="password" data-b="S.mob.g.apiKey" data-t="str" value="${esc(ms.g.apiKey)}"></label></div>
+    <div class="form-grid"><label>클라이언트 ID<input data-b="S.mob.g.clientId" data-t="str" value="${esc(ms.g.clientId)}"></label><label>클라이언트 보안 비밀번호<input type="password" data-b="S.mob.g.secret" data-t="str" value="${esc(ms.g.secret)}"></label><label>API 키 (모바일 내려받기용)<input type="password" data-b="S.mob.g.apiKey" data-t="str" value="${esc(ms.g.apiKey)}"></label></div>
     <h4 class="cl-h">원드라이브 ${stat('o')} ${btns('o')}</h4>
     <div class="form-grid"><label>애플리케이션(클라이언트) ID<input data-b="S.mob.o.clientId" data-t="str" value="${esc(ms.o.clientId)}"></label></div>
     <div class="row" style="margin-top:10px"><button class="btn small" id="cGuide">등록 방법 보기</button><span class="note">처음 한 번만 하면 됩니다. 개인 계정을 권합니다. 학교(기관) 계정은 외부 공유나 앱 연결이 막혀 있을 수 있어요.</span></div>

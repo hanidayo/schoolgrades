@@ -214,7 +214,7 @@ function mobWarn() {
       <li>QR에는 성적을 여는 열쇠가 들어 있습니다. 학생이나 다른 사람이 볼 수 있는 화면에 띄우거나 사진·캡처로 남기지 마세요.</li>
       <li>받는 기기는 선생님 본인의 기기만 쓰고, PIN을 다른 사람에게 알려 주지 마세요.</li>
       <li>기기를 잃어버렸다면 PC에서 [지금 지우기]로 클라우드 파일을 지우세요.</li>
-      <li>필요한 반만 보내고, 다 쓰면 태블릿의 [이 기기에서 지우기]로 지우세요.</li></ul></div>
+      <li>필요한 반만 보내고, 다 쓰면 모바일 기기의 [이 기기에서 지우기]로 지우세요.</li></ul></div>
       <label style="display:flex;gap:8px;align-items:center;margin-top:14px;font-weight:700"><input type="checkbox" id="wOk"> 위 내용을 확인했습니다. 그래도 보내시겠습니까?</label>
       <div class="row" style="justify-content:flex-end;margin-top:14px"><button class="btn" id="wNo">취소</button><button class="btn primary" id="wGo" disabled>보내기</button></div>`, (m, close) => {
       $('#wOk', m).onchange = (e) => { $('#wGo', m).disabled = !e.target.checked; };
