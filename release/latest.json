@@ -2,6 +2,6 @@
   "version": "1.1",
   "notes": "- 프로그램 창이 다른 창에 오래 가려져 있으면 연결이 끊기던 문제(Failed to fetch) 수정 — 세특 AI 구독 연결·설치 창 열기 포함\n- 과목 설정: 성취도 5단계·3단계 고르기, 최성보(최소 성취수준 보장, 40% 미만 미도달)\n- 설정 → 학교급: 중학교를 고르면 분할점수·석차·석차등급 없이 A~E 고정 기준\n- 성적 입력 → 결시·학적변동: 전출·자퇴 등은 산출에서 제외, 결시는 시험별 응시자 통계에서 제외\n- 나이스 일괄등록: 과목 칸을 나이스 표기(예: 미적분Ⅰ(4))로, 제목만 있는 나이스 양식에 학생 줄 채우기\n- 전체 성적 조회 검색칸 한글 입력 깨짐, [모든 자료 지우기] 수정\n- 사용 설명서·안내 영상 갱신",
   "exe": "https://raw.githubusercontent.com/hanidayo/schoolgrades/main/release/schoolgrades.exe",
-  "sha256": "f633265364d3db1a5b6951bd430d3426eac6749c84e7eb5f3a1e19f2361591e1",
+  "sha256": "ba689b8fb3080ebcf193d609b83234fe1060c719ac65a7e800985c192d4122f9",
   "page": "https://github.com/hanidayo/schoolgrades"
 }

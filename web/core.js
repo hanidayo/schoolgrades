@@ -147,8 +147,10 @@ function gradeOf(v, c, letters = ['A', 'B', 'C', 'D', 'E']) { for (const L of le
 function cutoffsFor(cfg, basis) {
   if (isMiddle()) return CUT5;
   const def = achScale(cfg) === 3 ? CUT3 : CUT5;
-  const c = basis === 'total' ? cfg.cutoffs : ((cfg.cutoffsExam && cfg.cutoffsExam[basis.slice(3)]) || cfg.cutoffs);
-  const o = {}; Object.keys(def).forEach(L => { o[L] = c && c[L] != null && c[L] !== '' ? +c[L] : def[L]; }); return o;
+  const ex = basis === 'total' ? null : (cfg.exams || []).find(x => x.key === basis.slice(3));
+  const c = basis === 'total' ? cfg.cutoffs : ((cfg.cutoffsExam && cfg.cutoffsExam[basis.slice(3)]) || {});
+  const k = ex ? (+ex.max || 100) / 100 : 1; // 빈칸이면 단계 기본값(성취율 %)을 그 시험 만점에 맞춰 씀
+  const o = {}; Object.keys(def).forEach(L => { o[L] = c && c[L] != null && c[L] !== '' ? +c[L] : r6(def[L] * k); }); return o;
 }
 function achFor(term, R, basis) {
   const cfg = term.config, c = cutoffsFor(cfg, basis), letters = achLetters(cfg); const map = {}, counts = {}; letters.forEach(L => counts[L] = 0); let N = 0, under = 0;

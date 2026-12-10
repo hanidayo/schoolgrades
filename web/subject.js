@@ -188,9 +188,9 @@ function subjGrade(t) {
     <div class="note">기본 기준표입니다(서울시교육청 학점이수 인정기준 자료). 학교 분할점수가 다르면 아래에서 고치세요. 단계를 바꾸면 분할점수가 그 단계의 기본값으로 돌아갑니다.</div></div>
   <div class="clay panel"><h3>성취도 분할점수<small>중간·기말은 교육청 성취도 비율 보고용, 학기말 환산은 실제 성취도</small></h3>
     <table class="mini"><tr><th>기준</th>${cut.map(x => `<th>${x} 이상</th>`).join('')}</tr>
-    <tr><td><b>학기말 환산</b></td>${cut.map(g => `<td>${inp(`T.config.cutoffs.${g}`, 'number', 'step="0.1"')}</td>`).join('')}</tr>
-    ${cfg.exams.map(x => `<tr><td><b>${esc(x.name)}</b></td>${cut.map(g => `<td>${inp(`T.config.cutoffsExam.${x.key}.${g}`, 'number', 'step="0.1"')}</td>`).join('')}</tr>`).join('')}</table>
-    <div class="note">${L[L.length - 2]} 미만은 ${L[L.length - 1]}. 시험별 분할점수는 그 시험의 원점수 기준입니다.</div></div>
+    <tr><td><b>학기말 환산</b></td>${cut.map(g => `<td>${inp(`T.config.cutoffs.${g}`, 'number', `step="0.1" placeholder="${(achScale(cfg) === 3 ? CUT3 : CUT5)[g]} (기본)"`)}</td>`).join('')}</tr>
+    ${cfg.exams.map(x => `<tr><td><b>${esc(x.name)}</b></td>${cut.map(g => `<td>${inp(`T.config.cutoffsExam.${x.key}.${g}`, 'number', `step="0.1" placeholder="${fmt(r6((achScale(cfg) === 3 ? CUT3 : CUT5)[g] * (+x.max || 100) / 100))} (기본)"`)}</td>`).join('')}</tr>`).join('')}</table>
+    <div class="note">칸에 적은 분할점수로 성취도를 매깁니다. 칸을 <b>비우면</b> 위 성취도 단계의 기본 기준(성취율 ${cut.map(g => (achScale(cfg) === 3 ? CUT3 : CUT5)[g] + '%').join('·')})을 씁니다. ${L[L.length - 2]} 미만은 ${L[L.length - 1]}. 시험별 분할점수는 그 시험의 원점수 기준입니다.</div></div>
   <div class="clay panel"><h3>석차등급 비율 <small>5등급 · 고정 (참고용)</small></h3>
     <table class="mini rankref"><tr><th>등급</th>${[1, 2, 3, 4, 5].map(g => `<th>${g}등급</th>`).join('')}</tr>
     <tr><td>비율</td>${[1, 2, 3, 4, 5].map(g => `<td>${(g < 5 ? RANK_CUTS_FIXED[g - 1] : 100) - prev[g - 1]}%</td>`).join('')}</tr>
