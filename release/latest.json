@@ -1,7 +1,7 @@
 {
-  "version": "1.1",
-  "notes": "- 화면의 '태블릿' 표현을 '모바일'로 통일 (휴대폰에서도 쓸 수 있음)\n- 사용 설명서에 1분 30초 안내 영상 추가: https://hanidayo.github.io/schoolgrades/manual/",
+  "version": "1.0",
+  "notes": "첫 정식 버전입니다. 사용 설명서: https://hanidayo.github.io/schoolgrades/manual/",
   "exe": "https://raw.githubusercontent.com/hanidayo/schoolgrades/main/release/schoolgrades.exe",
-  "sha256": "f922687f5622a827ea59c71b94ba71028fa8469a2ed1deb0bbe15f67b6f879d7",
+  "sha256": "4520970ded4e469a3b4cbaecba4d2ecaa14ffa12ae3260571bfc9d86bd144a2c",
   "page": "https://github.com/hanidayo/schoolgrades"
 }
