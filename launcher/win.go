@@ -62,6 +62,16 @@ func openFolder(dir string) { exec.Command("explorer", dir).Start() }
 
 func openURL(u string) { exec.Command("rundll32", "url.dll,FileProtocolHandler", u).Start() }
 
+// 새 콘솔 창에서 실행 (설치·로그인용)
+func openConsole(name string, args ...string) error {
+	cmd := exec.Command(name, args...)
+	if home, err := os.UserHomeDir(); err == nil {
+		cmd.Dir = home
+	}
+	cmd.SysProcAttr = &syscall.SysProcAttr{CreationFlags: 0x00000010} // CREATE_NEW_CONSOLE
+	return cmd.Start()
+}
+
 func hideWindow(cmd *exec.Cmd) {
 	cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true, CreationFlags: 0x08000000}
 }

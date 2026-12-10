@@ -21,7 +21,7 @@ import (
 //go:embed app.html
 var appHTML []byte
 
-const Version = "1.4"
+const Version = "1.4.1"
 const Repo = "hanidayo/schoolgrades"
 
 var (
@@ -321,8 +321,32 @@ func main() {
 	}))
 	mux.HandleFunc("/api/openurl", guard(func(w http.ResponseWriter, r *http.Request) {
 		u := r.URL.Query().Get("u")
-		if strings.HasPrefix(u, "https://github.com/") || strings.HasPrefix(u, "https://claude.ai") || strings.HasPrefix(u, "https://code.claude.com") || strings.HasPrefix(u, "https://docs.claude.com") || strings.HasPrefix(u, "https://console.anthropic.com") {
+		if strings.HasPrefix(u, "https://github.com/") || strings.HasPrefix(u, "https://claude.ai") || strings.HasPrefix(u, "https://code.claude.com") || strings.HasPrefix(u, "https://docs.claude.com") || strings.HasPrefix(u, "https://console.anthropic.com") || strings.HasPrefix(u, "https://console.cloud.google.com") || strings.HasPrefix(u, "https://entra.microsoft.com") || strings.HasPrefix(u, "https://portal.azure.com") || strings.HasPrefix(u, "https://myaccount.google.com") || strings.HasPrefix(u, "https://hanidayo.github.io") {
 			openURL(u)
+		}
+		w.Write([]byte("ok"))
+	}))
+	// Claude Code 설치·로그인을 새 PowerShell/콘솔 창으로 연다
+	mux.HandleFunc("/api/claude/console", guard(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Query().Get("do") {
+		case "install":
+			if err := openConsole("powershell.exe", "-NoExit", "-ExecutionPolicy", "Bypass", "-Command", "irm https://claude.ai/install.ps1 | iex; Write-Host ''; Write-Host '설치가 끝났으면 이 창을 닫고, 성적 확인 프로그램에서 [로그인 창 열기]를 누르세요.' -ForegroundColor Green"); err != nil {
+				http.Error(w, "PowerShell을 열지 못했습니다: "+err.Error(), 500)
+				return
+			}
+		case "login":
+			p := findClaude()
+			if p == "" {
+				http.Error(w, "Claude Code를 찾지 못했습니다. 먼저 [설치 창 열기]로 설치를 마쳐 주세요.", 404)
+				return
+			}
+			if err := openConsole(p); err != nil {
+				http.Error(w, "창을 열지 못했습니다: "+err.Error(), 500)
+				return
+			}
+		default:
+			http.Error(w, "?", 400)
+			return
 		}
 		w.Write([]byte("ok"))
 	}))

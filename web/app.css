@@ -214,3 +214,6 @@ table.rankref td,table.rankref th{text-align:center;min-width:70px}
 table.othersub td{text-align:center;vertical-align:middle}table.othersub td:first-child{text-align:left}table.othersub tr.cur td{background:#EEF2FF;font-weight:700}
 .xs{font-size:11px;color:var(--muted)}
 .termrow select{font-size:13px;padding-right:22px}
+.cpy{display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;margin-left:6px;border:none;border-radius:8px;background:#E6EAF6;color:#4A5378;cursor:pointer;vertical-align:middle;padding:0}
+.cpy:hover{background:#D7DDF2}.cpy.done{background:#D6F2E6;color:#167A55}
+.modal a[data-url]{color:#3550C8}

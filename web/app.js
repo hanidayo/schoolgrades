@@ -1,6 +1,6 @@
 /* ===== 교사용 앱 ===== */
 const LS = 'scorecheck.v1';
-const APP_VERSION = '1.4', APP_REPO = 'hanidayo/schoolgrades', APP_AUTHOR = 'hanidayo';
+const APP_VERSION = '1.4.1', APP_REPO = 'hanidayo/schoolgrades', APP_AUTHOR = 'hanidayo';
 let UPDATE = null;
 const API = (() => { try { return location.protocol.startsWith('http') ? new URLSearchParams(location.search).get('t') : null; } catch (e) { return null; } })();
 let DB = null, KEY = null, SALT = null;
@@ -145,7 +145,7 @@ function renderApp() {
   const t = T(); const withList = UI.tab === 'memo' && t.roster.length;
   app().innerHTML = `<div class="shell"><aside class="clay side">
     <div class="logo"><div class="mark puff">${svg('<path d="M4 19V9M10 19V5M16 19v-7M22 19H2"></path>', 22).replace('currentColor', '#fff')}</div><div><div class="t h">성적 확인</div><div class="s">${esc(DB.settings.school || '성적 관리 프로그램')}</div></div></div>
-    <div class="termrow"><select id="termSel" title="과목 고르기">${termsSorted().reverse().map(x => `<option value="${x.id}" ${x.id === t.id ? 'selected' : ''}>${esc(termLabel(x))}</option>`).join('')}<option value="__add">＋ 과목 추가…</option></select><button class="ibtn" id="termAdd" title="과목 추가" aria-label="과목 추가">${svg('<path d="M12 5v14M5 12h14"></path>', 17)}</button></div>
+    <div class="termrow"><select id="termSel" title="과목 고르기 · 과목 추가">${termsSorted().reverse().map(x => `<option value="${x.id}" ${x.id === t.id ? 'selected' : ''}>${esc(termLabel(x))}</option>`).join('')}<option value="__add">＋ 과목 추가…</option></select></div>
     ${TABS.map(([k, n]) => `<button class="nav ${UI.tab === k ? 'on' : ''}" data-tab="${k}">${svg(ICON[k])}${n}</button>`).join('')}
     <div class="grow"></div>
     ${UPDATE && UPDATE.newer ? `<button class="banner upd" id="updB">새 버전 ${esc(UPDATE.latest)}이 있어요.<br><b>눌러서 업데이트</b></button>` : ''}
@@ -157,7 +157,6 @@ function renderApp() {
     </div><div class="ver">v${APP_VERSION} · 만든 사람 ${APP_AUTHOR}</div><div class="ver" id="savestate"></div></div>
   </aside>${withList ? '<section class="clay listcol" id="lc"></section>' : ''}<div class="content" id="main"></div></div>`;
   $('#termSel').onchange = (e) => { if (e.target.value === '__add') { e.target.value = t.id; addSubject(); return; } const prevSid = UI.sid; DB.currentTermId = e.target.value; UI.cls = null; UI.sid = T().roster.some(x => x.sid === prevSid) ? prevSid : null; save(); renderApp(); };
-  $('#termAdd').onclick = addSubject;
   $$('.nav').forEach(b => b.onclick = () => { UI.tab = b.dataset.tab; renderApp(); });
   if (KEY) $('#lockBtn').onclick = lockNow;
   $('#ghB').onclick = () => openURL(`https://github.com/${APP_REPO}`);
@@ -956,13 +955,18 @@ function subHowTo() {
   modal(`<h2>구독(Claude Pro·Max)으로 쓰는 준비</h2>
     <ol style="line-height:1.9;padding-left:20px;margin:0">
       <li><b>Claude 구독 확인</b> — claude.ai에서 Pro 또는 Max 요금제를 쓰고 있어야 합니다. 무료 계정은 이 방식을 쓸 수 없습니다.</li>
-      <li><b>Claude Code 설치</b> — 시작 메뉴에서 <b>PowerShell</b>을 열고 아래 명령을 붙여넣어 실행합니다.<br><code class="cmd">irm https://claude.ai/install.ps1 | iex</code><br><span class="note">설치 방법은 바뀔 수 있으니 <a href="#" id="ccDoc">Claude Code 설치 안내</a>를 함께 확인하세요.</span></li>
-      <li><b>로그인</b> — PowerShell을 새로 열고 <code class="cmd">claude</code>를 입력하면 브라우저가 열립니다. 구독 중인 Claude 계정으로 로그인한 뒤, 창에 나온 안내를 마치고 <code class="cmd">/exit</code>로 닫습니다.</li>
+      <li><b>Claude Code 설치</b> — ${API ? '<button class="btn small primary" id="ccInst">설치 창 열기</button> 를 누르면 PowerShell이 열려 바로 설치합니다. 직접 하려면 ' : ''}시작 메뉴에서 <b>PowerShell</b>을 열고 아래 명령을 붙여넣어 실행합니다.<br><code class="cmd">irm https://claude.ai/install.ps1 | iex</code><br><span class="note">설치 방법은 바뀔 수 있으니 <a href="#" data-url="https://code.claude.com/docs/en/setup">Claude Code 설치 안내</a>를 함께 확인하세요.</span></li>
+      <li><b>로그인</b> — ${API ? '<button class="btn small primary" id="ccLogin">로그인 창 열기</button> 를 누르거나, ' : ''}<b>새로 연</b> PowerShell에 <code class="cmd">claude</code>를 입력합니다. 처음 실행하면 화면 테마 등을 묻고, 로그인 방법에서 <b>Claude 계정(구독)</b>을 고르면 브라우저가 열립니다. 구독 중인 계정으로 로그인·승인한 뒤 창으로 돌아와 안내를 마치고 <code class="cmd">/exit</code>로 닫습니다.<br><span class="note">설치 직후 <b>이미 열려 있던</b> PowerShell에서는 'claude'를 찾지 못한다는 오류가 납니다. 창을 닫고 새로 열거나 [로그인 창 열기]를 쓰세요.</span></li>
       <li><b>연결 확인</b> — 이 프로그램을 다시 실행하고 [설정 → 세특 AI → 구독]에서 <b>연결 확인</b>을 누릅니다. 버전이 보이면 준비 끝입니다.</li>
       <li><b>사용</b> — [메모·세특]에서 <b>AI로 바로 작성</b>을 누르면 Claude Code가 초안을 만들어 넣습니다. 한 명에 30초~1분쯤 걸립니다.</li></ol>
     <p class="note" style="margin-top:12px">학교 컴퓨터에서는 설치가 막혀 있을 수 있습니다. 그때는 [무료] 방식(요청문 복사 → claude.ai에 붙여넣기)을 쓰세요. 구독 사용량 한도 안에서만 작성됩니다.</p>
     ${PRIVACY_NOTE}
-    <div class="row" style="justify-content:flex-end;margin-top:12px"><button class="btn primary" data-close>확인</button></div>`, (m) => { $('#ccDoc', m).onclick = (e) => { e.preventDefault(); openURL('https://code.claude.com/docs/en/setup'); }; });
+    <div class="row" style="justify-content:flex-end;margin-top:12px"><button class="btn primary" data-close>확인</button></div>`, (m) => {
+    copyBtns(m);
+    const run = async (what) => { try { await api('/api/claude/console?do=' + what); toast(what === 'install' ? 'PowerShell 창에서 설치가 진행됩니다' : '새 창에서 로그인을 진행하세요', 4000); } catch (e) { toast(e.message, 6000); } };
+    if ($('#ccInst', m)) $('#ccInst', m).onclick = () => run('install');
+    if ($('#ccLogin', m)) $('#ccLogin', m).onclick = () => run('login');
+  });
 }
 function getPath(o, p) { return p.split('.').reduce((a, k) => a == null ? a : a[k], o); }
 function setPath(o, p, v) { const ks = p.split('.'); const last = ks.pop(); const tgt = ks.reduce((a, k) => a[k], o); tgt[last] = v; }
@@ -1066,3 +1070,16 @@ function pwScore(v) {
   if (/^(.)\1+$/.test(v) || /(0123|1234|2345|3456|4567|5678|6789|abcd|qwer|asdf|pass|password|비밀번호)/i.test(v) || kinds === 1) sc = Math.min(sc, 1);
   return Math.max(0, Math.min(4, sc));
 }
+
+/* 명령·주소 옆 복사 단추 */
+function copyBtns(root) {
+  $$('code', root).forEach(c => {
+    if (c.nextElementSibling && c.nextElementSibling.classList.contains('cpy')) return;
+    const b = document.createElement('button'); b.className = 'cpy'; b.type = 'button'; b.title = '복사'; b.setAttribute('aria-label', '복사');
+    b.innerHTML = svg('<rect x="9" y="9" width="12" height="12" rx="2"></rect><path d="M5 15V5a2 2 0 0 1 2-2h10"></path>', 15);
+    b.onclick = async () => { const tx = c.textContent; try { await navigator.clipboard.writeText(tx); } catch (e) { const ta = document.createElement('textarea'); ta.value = tx; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove(); } b.classList.add('done'); toast('복사했습니다: ' + tx, 1800); setTimeout(() => b.classList.remove('done'), 1500); };
+    c.after(b);
+  });
+}
+/* 외부 주소는 기본 브라우저로 */
+document.addEventListener('click', (e) => { const a = e.target.closest('a[data-url]'); if (!a) return; e.preventDefault(); openURL(a.dataset.url); });

@@ -184,7 +184,7 @@ function bindMobSettings(root) {
 function cloudGuide() {
   modal(`<h2>클라우드 연결 등록 방법</h2>
   <h3>구글 드라이브</h3><ol class="guide">
-    <li><b>console.cloud.google.com</b> 접속 → 위쪽 프로젝트 선택 → <b>새 프로젝트</b> (이름 예: 성적확인)</li>
+    <li><a href="#" data-url="https://console.cloud.google.com/"><b>console.cloud.google.com</b></a> 접속 → 위쪽 프로젝트 선택 → <b>새 프로젝트</b> (이름 예: 성적확인)</li>
     <li>위쪽 검색창에서 <b>Google Drive API</b> 검색 → <b>사용</b></li>
     <li>왼쪽 메뉴(☰) → <b>Google 인증 플랫폼</b> → <b>시작하기</b>: 앱 이름, 사용자 지원 이메일 → 대상 <b>외부</b> → 연락처 이메일 → 동의 → <b>만들기</b></li>
     <li><b>대상</b> → 테스트 사용자 <b>Add users</b> → 본인 Gmail 주소 추가 → 저장</li>
@@ -195,11 +195,11 @@ function cloudGuide() {
   · 앱 홈페이지: <code>https://hanidayo.github.io/schoolgrades/</code><br>· 개인정보처리방침: <code>https://hanidayo.github.io/schoolgrades/privacy.html</code><br>· 승인된 도메인: <code>hanidayo.github.io</code><br>
   게시 후에도 로그인할 때 '확인하지 않은 앱' 안내는 계속 나올 수 있지만, 본인만 쓰는 데는 문제가 없습니다.</p>
   <h3>원드라이브</h3><ol class="guide">
-    <li><b>entra.microsoft.com</b> (또는 portal.azure.com) → <b>앱 등록 → 새 등록</b></li>
+    <li><a href="#" data-url="https://entra.microsoft.com/"><b>entra.microsoft.com</b></a> (또는 <a href="#" data-url="https://portal.azure.com/">portal.azure.com</a>) → <b>앱 등록 → 새 등록</b></li>
     <li>지원되는 계정 유형: <b>모든 조직 디렉터리의 계정 및 개인 Microsoft 계정</b></li>
     <li>리디렉션 URI: 플랫폼 <b>퍼블릭 클라이언트/네이티브(모바일 및 데스크톱)</b>, 값 <code>http://localhost</code> → 등록</li>
     <li><b>API 사용 권한 → 권한 추가 → Microsoft Graph → 위임된 권한</b>에서 <b>Files.ReadWrite</b>, <b>offline_access</b> 추가 (User.Read는 기본으로 있음)</li>
     <li><b>개요</b>의 <b>애플리케이션(클라이언트) ID</b>를 이 화면에 붙여 넣고 <b>[연결]</b></li>
     <li>개인 Microsoft 계정만으로 앱 등록이 막혀 있으면 무료 Azure 계정을 만들면 됩니다. 학교 Microsoft 365 계정은 관리자 승인이 필요할 수 있어요.</li></ol>
-  <div class="row" style="justify-content:flex-end"><button class="btn primary" data-close>닫기</button></div>`);
+  <div class="row" style="justify-content:flex-end"><button class="btn primary" data-close>닫기</button></div>`, (m) => copyBtns(m));
 }
