@@ -48,7 +48,9 @@ func openWindow(url string, wait bool) {
 	prof := filepath.Join(os.Getenv("LOCALAPPDATA"), "ScoreCheck", "browser")
 	os.MkdirAll(prof, 0o755)
 	cmd := exec.Command(b, "--app="+url, "--user-data-dir="+prof, "--no-first-run", "--no-default-browser-check",
-		"--window-size=1440,920", "--disable-features=Translate,msEdgeSidebarV2", "--lang=ko")
+		"--window-size=1440,920", "--disable-features=Translate,msEdgeSidebarV2", "--lang=ko",
+		// 다른 창에 가려져 있어도 연결 신호(ping)가 끊기지 않게
+		"--disable-background-timer-throttling", "--disable-renderer-backgrounding", "--disable-backgrounding-occluded-windows")
 	if err := cmd.Start(); err != nil {
 		exec.Command("rundll32", "url.dll,FileProtocolHandler", url).Start()
 		return

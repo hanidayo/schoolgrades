@@ -157,7 +157,7 @@ function defaultConfig() {
 }
 function nowTerm() { const d = new Date(), m = d.getMonth() + 1, y = d.getFullYear(); return m <= 2 ? [y - 1, 2] : m >= 8 ? [y, 2] : [y, 1]; }
 function newTerm(year, sem, cfg) {
-  return { id: uid('t'), year, sem, config: cfg || defaultConfig(), roster: [], scores: {}, created: Date.now() };
+  return { id: uid('t'), year, sem, config: cfg || defaultConfig(), roster: [], scores: {}, status: {}, absent: {}, created: Date.now() };
 }
 function newDB() {
   const [y, sm] = nowTerm(); const t = newTerm(y, sm);
@@ -198,6 +198,14 @@ function calcAreaItems(area, sc) {
   return out;
 }
 
+/* --- 학교급 · 성취도 단계 --- */
+let SCHOOL_LEVEL = 'high'; // 'high' | 'middle' (앱 설정에서 정함)
+const isMiddle = () => SCHOOL_LEVEL === 'middle';
+const CUT5 = { A: 90, B: 80, C: 70, D: 60 }, CUT3 = { A: 80, B: 60 };
+function achScale(cfg) { return isMiddle() ? 5 : (+cfg.achScale === 3 ? 3 : 5); }
+function achLetters(cfg) { return achScale(cfg) === 3 ? ['A', 'B', 'C'] : ['A', 'B', 'C', 'D', 'E']; }
+function cutText(c, letters) { return letters.slice(0, -1).map(L => `${L} ${fmt(c[L])}`).join(' · ') + ' 이상'; }
+
 /* --- 학적변동 · 결시 (나이스 항목과 같음) --- */
 const STATUS_TYPES = ['입학', '재입학', '편입학', '전입학', '복학', '전출', '휴학', '면제', '유예', '제적', '자퇴', '퇴학', '명예졸업'];
 const STATUS_EXCLUDE = ['전출', '휴학', '면제', '유예', '제적', '자퇴', '퇴학', '명예졸업']; // 산출에서 빼는 학적변동
@@ -223,8 +231,8 @@ function computeTerm(term) {
     const basis = (b) => b === 'raw' ? total : roundN(total, b === 'rounded1' ? 1 : 0);
     const r = { sid: e.sid, cls: e.cls, no: e.no, hb: hakbun(cfg, e), status: st ? st.type : '', excluded: isExcluded(st), areas, perfSum: r6(perfSum), perfMax, perfConv: r6(perfConv), perfOk, exams, examsOk, any, total, totalR: roundN(total, cfg.round.decimals), complete };
     if (complete && !r.excluded) {
-      const g = basis(cfg.round.gradeBasis); const c = cfg.cutoffs;
-      r.abs = g >= c.A ? 'A' : g >= c.B ? 'B' : g >= c.C ? 'C' : g >= c.D ? 'D' : 'E';
+      const g = basis(cfg.round.gradeBasis);
+      r.abs = gradeOf(g, cutoffsFor(cfg, 'total'), achLetters(cfg));
       r.rankVal = basis(cfg.round.rankBasis);
     }
     res[e.sid] = r;
@@ -232,7 +240,7 @@ function computeTerm(term) {
   // 석차등급 (중간석차 백분율)
   const pool = Object.values(res).filter(r => r.complete && !r.excluded);
   const N = pool.length;
-  for (const r of pool) {
+  for (const r of (isMiddle() ? [] : pool)) {
     const greater = pool.filter(o => o.rankVal > r.rankVal + 1e-9).length;
     const ties = pool.filter(o => Math.abs(o.rankVal - r.rankVal) < 1e-9).length;
     r.rank = greater + 1; r.ties = ties; r.N = N;
@@ -257,20 +265,25 @@ function rankBy(list, get, cuts) {
   return { map: out, N, cuts: gradeCuts, avg };
 }
 /* 성취도(A~E) 분포 — 기준: 'total' 또는 'ex:<key>' */
-function gradeOf(v, c) { return v >= c.A ? 'A' : v >= c.B ? 'B' : v >= c.C ? 'C' : v >= c.D ? 'D' : 'E'; }
-function cutoffsFor(cfg, basis) { if (basis === 'total') return cfg.cutoffs; const k = basis.slice(3); return (cfg.cutoffsExam && cfg.cutoffsExam[k]) || cfg.cutoffs; }
+function gradeOf(v, c, letters = ['A', 'B', 'C', 'D', 'E']) { for (const L of letters.slice(0, -1)) if (v >= +c[L] - 1e-9) return L; return letters[letters.length - 1]; }
+function cutoffsFor(cfg, basis) {
+  if (isMiddle()) return CUT5;
+  const def = achScale(cfg) === 3 ? CUT3 : CUT5;
+  const c = basis === 'total' ? cfg.cutoffs : ((cfg.cutoffsExam && cfg.cutoffsExam[basis.slice(3)]) || cfg.cutoffs);
+  const o = {}; Object.keys(def).forEach(L => { o[L] = c && c[L] != null && c[L] !== '' ? +c[L] : def[L]; }); return o;
+}
 function achFor(term, R, basis) {
-  const cfg = term.config, c = cutoffsFor(cfg, basis); const map = {}, counts = { A: 0, B: 0, C: 0, D: 0, E: 0 }; let N = 0, under = 0;
+  const cfg = term.config, c = cutoffsFor(cfg, basis), letters = achLetters(cfg); const map = {}, counts = {}; letters.forEach(L => counts[L] = 0); let N = 0, under = 0;
   const ml = cfg.minLevel || { on: false, pct: 40 };
   Object.values(R).forEach(r => {
     if (r.excluded) return;
     let v, max;
     if (basis === 'total') { if (!r.complete) return; v = cfg.round.gradeBasis === 'raw' ? r.total : roundN(r.total, cfg.round.gradeBasis === 'rounded1' ? 1 : 0); max = 100; }
     else { const x = r.exams.find(e => 'ex:' + e.key === basis); if (!x || x.raw == null || x.absent) return; v = x.raw; max = x.max; }
-    const g = gradeOf(v, c); map[r.sid] = g; counts[g]++; N++;
-    if (ml.on && v / max * 100 < +ml.pct - 1e-9) under++;
+    const g = gradeOf(v, c, letters); map[r.sid] = g; counts[g]++; N++;
+    if (ml.on && !isMiddle() && v / max * 100 < +ml.pct - 1e-9) under++;
   });
-  return { map, counts, N, under, cut: c, minOn: !!ml.on, minPct: +ml.pct };
+  return { map, counts, N, under, cut: c, letters, minOn: !!ml.on && !isMiddle(), minPct: +ml.pct };
 }
 function rosterSorted(term) { return [...term.roster].sort((a, b) => a.cls - b.cls || a.no - b.no); }
 function classesOf(term) { return [...new Set(term.roster.map(e => e.cls))].sort((a, b) => a - b); }
@@ -315,9 +328,9 @@ function studentView(term, r, name, opt = {}) {
   }
   if (sh.exams) v.exams = r.exams.filter(x => teacher || sh['ex.' + x.key] !== false).map(x => ({ name: x.name, raw: x.raw, max: x.max, ratio: x.ratio, conv: x.conv, absent: x.absent }));
   if (sh.total) { v.total = r.total; v.totalR = r.totalR; v.complete = r.complete; v.decimals = cfg.round.decimals; v.showTotal = !!sh.total; }
-  if (sh.abs && r.abs) { v.abs = r.abs; v.cutoffs = cfg.cutoffs; }
-  if (sh.rel && r.rel) v.rel = r.rel;
-  if (teacher && r.rank) { v.rank = r.rank; v.N = r.N; v.ties = r.ties; v.pct = r.pct; }
+  if (sh.abs && r.abs) { v.abs = r.abs; v.cutText = cutText(cutoffsFor(cfg, 'total'), achLetters(cfg)); }
+  if (sh.rel && r.rel && !isMiddle()) v.rel = r.rel;
+  if (teacher && r.rank && !isMiddle()) { v.rank = r.rank; v.N = r.N; v.ties = r.ties; v.pct = r.pct; }
   if (sh.chart && opt.R) {
     const all = Object.values(opt.R).filter(x => !x.excluded), cl = all.filter(x => x.cls === r.cls);
     const avg = (arr) => { const xs = arr.filter(x => x != null); return xs.length ? r6(xs.reduce((p, q) => p + q, 0) / xs.length) : null; };
@@ -430,8 +443,8 @@ function renderDash(v, opt = {}) {
   }
   if (opt.extra) out += opt.extra;
   const notes = [];
-  if (v.abs && v.cutoffs) notes.push(`성취도 분할점수: A ${fmt(v.cutoffs.A)} · B ${fmt(v.cutoffs.B)} · C ${fmt(v.cutoffs.C)} · D ${fmt(v.cutoffs.D)} 이상`);
-  if (v.abs || v.rel) notes.push('예상 성취도·석차등급은 현재까지 입력된 점수로 계산한 예상값이며, 최종 성적과 다를 수 있습니다.');
+  if (v.abs && v.cutText) notes.push(`성취도 기준: ${v.cutText}`);
+  if (v.abs || v.rel) notes.push((v.rel ? '예상 성취도·석차등급은' : '예상 성취도는') + ' 현재까지 입력된 점수로 계산한 예상값이며, 최종 성적과 다를 수 있습니다.');
   if (v.notice && !v.teacher) notes.push(v.notice);
   if (notes.length) out += `<div class="dnote">${notes.map(esc).join('<br>')}</div>`;
   return `<div class="dash ${opt.cls || ''}">${out}</div>`;
@@ -569,6 +582,7 @@ const nameOf = (sid) => (PKG.term.roster.find(e => e.sid === sid) || {}).name ||
 const shown = () => rosterSorted(PKG.term).filter(e => e.name);
 function setScore(sid, k, v) { const sc = (PKG.term.scores[sid] = PKG.term.scores[sid] || {}); if (v === '' || v == null) delete sc[k]; else sc[k] = isNaN(+v) ? v : +v; }
 function mainView() {
+  SCHOOL_LEVEL = PKG.level === 'middle' ? 'middle' : 'high';
   S.fails = 0; saveS(); bumpIdle();
   const list = shown(); if (!VIEW.sid || !list.find(e => e.sid === VIEW.sid)) VIEW.sid = list[0] && list[0].sid;
   const e = list.find(x => x.sid === VIEW.sid); const cls = [...new Set(list.map(x => x.cls))];

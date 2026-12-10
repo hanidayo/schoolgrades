@@ -115,6 +115,7 @@ const nameOf = (sid) => (PKG.term.roster.find(e => e.sid === sid) || {}).name ||
 const shown = () => rosterSorted(PKG.term).filter(e => e.name);
 function setScore(sid, k, v) { const sc = (PKG.term.scores[sid] = PKG.term.scores[sid] || {}); if (v === '' || v == null) delete sc[k]; else sc[k] = isNaN(+v) ? v : +v; }
 function mainView() {
+  SCHOOL_LEVEL = PKG.level === 'middle' ? 'middle' : 'high';
   S.fails = 0; saveS(); bumpIdle();
   const list = shown(); if (!VIEW.sid || !list.find(e => e.sid === VIEW.sid)) VIEW.sid = list[0] && list[0].sid;
   const e = list.find(x => x.sid === VIEW.sid); const cls = [...new Set(list.map(x => x.cls))];

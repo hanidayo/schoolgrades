@@ -21,7 +21,7 @@ import (
 //go:embed app.html
 var appHTML []byte
 
-const Version = "1.0"
+const Version = "1.1"
 const Repo = "hanidayo/schoolgrades"
 
 var (
@@ -31,6 +31,7 @@ var (
 	backupDir string
 	dataFile  string
 	lastPing  time.Time
+	byeAt     time.Time
 	pinged    bool
 	mu        sync.Mutex
 )
@@ -208,6 +209,17 @@ func main() {
 		w.Write(appHTML)
 	})
 	mux.HandleFunc("/favicon.ico", func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(204) })
+	// 창을 닫을 때 보내는 신호 (sendBeacon은 헤더를 못 넣으므로 주소의 토큰으로 확인)
+	mux.HandleFunc("/api/bye", func(w http.ResponseWriter, r *http.Request) {
+		if r.Host != host || r.URL.Query().Get("t") != token {
+			http.Error(w, "forbidden", 403)
+			return
+		}
+		mu.Lock()
+		byeAt = time.Now()
+		mu.Unlock()
+		w.WriteHeader(204)
+	})
 	mux.HandleFunc("/api/ping", guard(func(w http.ResponseWriter, r *http.Request) {
 		mu.Lock()
 		lastPing, pinged = time.Now(), true
@@ -367,21 +379,39 @@ func main() {
 	go func() { openWindow(url, true); close(browserDone) }()
 
 	start := time.Now()
+	var closedAt time.Time
 	for {
 		time.Sleep(2 * time.Second)
 		mu.Lock()
-		lp, ok := lastPing, pinged
+		lp, ok, bye := lastPing, pinged, byeAt
 		mu.Unlock()
 		if !ok && time.Since(start) > 90*time.Second {
 			break
 		}
-		if ok && time.Since(lp) > 20*time.Second {
+		// 창을 닫았다는 신호 뒤 5초 동안 다시 연결이 없으면 끝 (새로고침이면 곧 ping이 온다)
+		if !bye.IsZero() && time.Since(bye) > 5*time.Second && lp.Before(bye) {
+			break
+		}
+		// 전용 브라우저 창이 닫힘
+		select {
+		case <-browserDone:
+			if time.Since(start) > 15*time.Second {
+				if closedAt.IsZero() {
+					closedAt = time.Now()
+				} else if time.Since(closedAt) > 6*time.Second && lp.Before(closedAt) {
+					goto done
+				}
+			}
+		default:
+		}
+		// 비상용: 오래 신호가 없으면 끝 (창이 가려져 타이머가 느려져도 끊기지 않도록 넉넉히)
+		if ok && time.Since(lp) > 30*time.Minute {
 			break
 		}
 		if headless() && time.Since(start) > 3*time.Hour {
 			break
 		}
 	}
-	_ = browserDone
+done:
 	srv.Close()
 }

@@ -77,8 +77,8 @@ function renderDash(v, opt = {}) {
   }
   if (opt.extra) out += opt.extra;
   const notes = [];
-  if (v.abs && v.cutoffs) notes.push(`성취도 분할점수: A ${fmt(v.cutoffs.A)} · B ${fmt(v.cutoffs.B)} · C ${fmt(v.cutoffs.C)} · D ${fmt(v.cutoffs.D)} 이상`);
-  if (v.abs || v.rel) notes.push('예상 성취도·석차등급은 현재까지 입력된 점수로 계산한 예상값이며, 최종 성적과 다를 수 있습니다.');
+  if (v.abs && v.cutText) notes.push(`성취도 기준: ${v.cutText}`);
+  if (v.abs || v.rel) notes.push((v.rel ? '예상 성취도·석차등급은' : '예상 성취도는') + ' 현재까지 입력된 점수로 계산한 예상값이며, 최종 성적과 다를 수 있습니다.');
   if (v.notice && !v.teacher) notes.push(v.notice);
   if (notes.length) out += `<div class="dnote">${notes.map(esc).join('<br>')}</div>`;
   return `<div class="dash ${opt.cls || ''}">${out}</div>`;

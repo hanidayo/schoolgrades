@@ -93,10 +93,15 @@ function renderSubject() {
   else if (sec === 'roster') body = subjRoster(t);
   else if (sec === 'perf') body = subjPerf(t);
   else body = subjGrade(t);
-  $('#main').innerHTML = pageHead('과목 설정', subSeg('subSec', [['basic', '기본 정보'], ['roster', `대상 학생 <small>${t.roster.length}명</small>`], ['perf', '반영 비율·수행평가 영역'], ['grade', '분할점수·석차등급']]), esc(termLabel(t))) + body;
+  $('#main').innerHTML = pageHead('과목 설정', subSeg('subSec', [['basic', '기본 정보'], ['roster', `대상 학생 <small>${t.roster.length}명</small>`], ['perf', '반영 비율·수행평가 영역'], ['grade', isMiddle() ? '성취도' : '성취도·분할점수·석차등급']]), esc(termLabel(t))) + body;
   bindSeg(); bindConfig();
   if (sec === 'basic') bindSubjBasic(t);
   if (sec === 'roster') bindSubjRoster(t);
+  $$('[data-sc]').forEach(b => b.onclick = () => {
+    const v = +b.dataset.sc, cfg = t.config; if (achScale(cfg) === v) return;
+    if (!confirm(`성취도를 ${v}단계로 바꿀까요? 분할점수가 ${v}단계 기본값(${v === 3 ? 'A 80 · B 60' : 'A 90 · B 80 · C 70 · D 60'})으로 돌아갑니다.`)) return;
+    const def = v === 3 ? CUT3 : CUT5; cfg.achScale = v; cfg.cutoffs = Object.assign({}, def); cfg.exams.forEach(x => { cfg.cutoffsExam[x.key] = Object.assign({}, def); }); save(); renderApp();
+  });
 }
 function subjBasic(t) {
   return `<div class="clay panel"><h3>기본 정보</h3><div class="form-grid">
@@ -170,18 +175,31 @@ function subjPerf(t) {
 }
 function subjGrade(t) {
   const cfg = t.config; const prev = [0, ...RANK_CUTS_FIXED];
-  return `<div class="clay panel"><h3>성취도 분할점수 (A~E)<small>중간·기말은 교육청 성취도 비율 보고용, 학기말 환산은 실제 성취도</small></h3>
-    <table class="mini"><tr><th>기준</th><th>A 이상</th><th>B 이상</th><th>C 이상</th><th>D 이상</th></tr>
-    <tr><td><b>학기말 환산</b></td>${['A', 'B', 'C', 'D'].map(g => `<td>${inp(`T.config.cutoffs.${g}`, 'number', 'step="0.1"')}</td>`).join('')}</tr>
-    ${cfg.exams.map(x => `<tr><td><b>${esc(x.name)}</b></td>${['A', 'B', 'C', 'D'].map(g => `<td>${inp(`T.config.cutoffsExam.${x.key}.${g}`, 'number', 'step="0.1"')}</td>`).join('')}</tr>`).join('')}</table>
-    <div class="note">D 미만은 E. 시험별 분할점수는 그 시험의 원점수 기준입니다.</div>
-    <div class="row" style="margin-top:12px"><label>${inp('T.config.minLevel.on', 'check', 'data-r')} 최소성취수준 보장 과목 (공통과목 등)</label>${cfg.minLevel.on ? `<label class="note">미도달 기준: 학업성취율 ${inp('T.config.minLevel.pct', 'number', 'style="width:70px"')} % 미만</label>` : ''}</div></div>
+  if (isMiddle()) return `<div class="clay panel"><h3>성취도 (중학교)</h3>
+    <table class="mini rankref"><tr><th>성취율</th><th>90% 이상</th><th>80~90%</th><th>70~80%</th><th>60~70%</th><th>60% 미만</th></tr><tr><td>성취도</td><td>A</td><td>B</td><td>C</td><td>D</td><td>E</td></tr></table>
+    <div class="note">중학교는 고정 기준으로 성취도를 매기고 분할점수·석차등급을 쓰지 않습니다. 바꾸려면 [설정 → 학교급]을 고등학교로 고르세요.</div></div>`
+    + s_round(cfg);
+  const L = achLetters(cfg), cut = L.slice(0, -1);
+  return `<div class="clay panel"><h3>성취도 단계</h3>
+    <div class="row"><div class="seg dent" id="scSeg">${[[5, '5단계 (A~E)'], [3, '3단계 (A~C)']].map(([v, n]) => `<button data-sc="${v}" class="${achScale(cfg) === v ? 'on' : ''}">${n}</button>`).join('')}</div>
+      <label style="font-weight:700">${inp('T.config.minLevel.on', 'check', 'data-r')} 최성보 (최소 성취수준 보장) — 성취율 ${inp('T.config.minLevel.pct', 'number', 'style="width:64px"')}% 미만을 미도달로 표시</label></div>
+    <table class="mini rankref" style="margin-top:12px"><tr><th>성취율</th>${achScale(cfg) === 3 ? '<th>80% 이상</th><th>60~80%</th><th>60% 미만</th>' : '<th>90% 이상</th><th>80~90%</th><th>70~80%</th><th>60~70%</th><th>60% 미만</th>'}${cfg.minLevel.on ? `<th>그중 ${fmt(cfg.minLevel.pct)}% 미만</th>` : ''}</tr>
+      <tr><td>성취도</td>${L.map(x => `<td><b>${x}</b></td>`).join('')}${cfg.minLevel.on ? '<td><b class="bad">미도달</b></td>' : ''}</tr></table>
+    <div class="note">기본 기준표입니다(서울시교육청 학점이수 인정기준 자료). 학교 분할점수가 다르면 아래에서 고치세요. 단계를 바꾸면 분할점수가 그 단계의 기본값으로 돌아갑니다.</div></div>
+  <div class="clay panel"><h3>성취도 분할점수<small>중간·기말은 교육청 성취도 비율 보고용, 학기말 환산은 실제 성취도</small></h3>
+    <table class="mini"><tr><th>기준</th>${cut.map(x => `<th>${x} 이상</th>`).join('')}</tr>
+    <tr><td><b>학기말 환산</b></td>${cut.map(g => `<td>${inp(`T.config.cutoffs.${g}`, 'number', 'step="0.1"')}</td>`).join('')}</tr>
+    ${cfg.exams.map(x => `<tr><td><b>${esc(x.name)}</b></td>${cut.map(g => `<td>${inp(`T.config.cutoffsExam.${x.key}.${g}`, 'number', 'step="0.1"')}</td>`).join('')}</tr>`).join('')}</table>
+    <div class="note">${L[L.length - 2]} 미만은 ${L[L.length - 1]}. 시험별 분할점수는 그 시험의 원점수 기준입니다.</div></div>
   <div class="clay panel"><h3>석차등급 비율 <small>5등급 · 고정 (참고용)</small></h3>
     <table class="mini rankref"><tr><th>등급</th>${[1, 2, 3, 4, 5].map(g => `<th>${g}등급</th>`).join('')}</tr>
     <tr><td>비율</td>${[1, 2, 3, 4, 5].map(g => `<td>${(g < 5 ? RANK_CUTS_FIXED[g - 1] : 100) - prev[g - 1]}%</td>`).join('')}</tr>
     <tr><td>누적</td>${[1, 2, 3, 4, 5].map(g => `<td>${g < 5 ? `~${RANK_CUTS_FIXED[g - 1]}%` : '~100%'}</td>`).join('')}</tr></table>
-    <div class="note">동점자는 중간석차(석차 + (동점자 수 − 1) ÷ 2)의 백분율로 등급을 매깁니다. 대상은 이 과목 명단 중 모든 점수가 입력된 학생입니다.</div></div>
-  <div class="clay panel"><h3>반올림</h3><div class="form-grid">
+    <div class="note">동점자는 중간석차(석차 + (동점자 수 − 1) ÷ 2)의 백분율로 등급을 매깁니다. 대상은 이 과목 명단 중 모든 점수가 입력된 학생입니다(학적변동 제외 학생 빼고).</div></div>
+` + s_round(cfg);
+}
+function s_round(cfg) {
+  return `  <div class="clay panel"><h3>반올림</h3><div class="form-grid">
     <label>환산 합계 표시 자릿수<select data-b="T.config.round.decimals" data-t="num">${[0, 1, 2].map(d => `<option value="${d}" ${cfg.round.decimals === d ? 'selected' : ''}>소수 ${d}자리</option>`).join('')}</select></label>
     <label>성취도 판정 기준<select data-b="T.config.round.gradeBasis" data-t="str">${basisOpts(cfg.round.gradeBasis)}</select></label>
     <label>석차 기준<select data-b="T.config.round.rankBasis" data-t="str">${basisOpts(cfg.round.rankBasis)}</select></label></div>

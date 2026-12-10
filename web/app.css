@@ -225,3 +225,4 @@ tr.exrow td{background:#F3F4F8;color:#9AA0BC}tr.exrow td button{color:#9AA0BC}
 .stgrid select,.stgrid input{width:100%;min-width:96px;font-size:13.5px;padding:6px 8px}
 table.grid.stgrid select,table.grid.stgrid input{border:1.5px solid #DCE1EF;background:#FCFDFF;width:100%;min-width:100px;text-align:left;text-align-last:left;padding:6px 10px;-webkit-appearance:auto;appearance:auto}
 table.grid.stgrid td{padding:4px 8px}
+.ac-min .ah2 small,.ac .ah2 small{white-space:nowrap}

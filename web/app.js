@@ -1,6 +1,6 @@
 /* ===== 교사용 앱 ===== */
 const LS = 'scorecheck.v1';
-const APP_VERSION = '1.0', APP_REPO = 'hanidayo/schoolgrades', APP_AUTHOR = 'hanidayo';
+const APP_VERSION = '1.1', APP_REPO = 'hanidayo/schoolgrades', APP_AUTHOR = 'hanidayo';
 let UPDATE = null;
 const API = (() => { try { return location.protocol.startsWith('http') ? new URLSearchParams(location.search).get('t') : null; } catch (e) { return null; } })();
 let DB = null, KEY = null, SALT = null;
@@ -24,7 +24,9 @@ function modal(html, onMount) {
   return close;
 }
 async function api(path, opt = {}) {
-  const res = await fetch(path, Object.assign({}, opt, { headers: Object.assign({ 'X-Token': API }, opt.headers || {}) }));
+  let res;
+  try { res = await fetch(path, Object.assign({}, opt, { headers: Object.assign({ 'X-Token': API }, opt.headers || {}) })); }
+  catch (e) { throw new Error('프로그램과 연결이 끊겼습니다. 이 창을 닫고 성적확인.exe를 다시 실행해 주세요. (작업한 내용은 저장되어 있습니다)'); }
   if (!res.ok) throw new Error(await res.text());
   return res;
 }
@@ -83,13 +85,14 @@ function migrate() {
   const d = defaultConfig();
   DB.settings = Object.assign({ school: '', teacher: '', model: 'claude-sonnet-5-5', apiKey: '', seteukBytes: 1500, aiMode: '' }, DB.settings || {});
   if (!DB.settings.aiMode) DB.settings.aiMode = DB.settings.apiKey ? 'api' : 'free';
+  SCHOOL_LEVEL = DB.settings.level === 'middle' ? 'middle' : 'high';
   mobSet();
   DB.students = DB.students || {};
   DB.terms.forEach(t => {
     const c = t.config;
     c.round = Object.assign({}, d.round, c.round || {}); c.student = Object.assign({ show: {}, seconds: 60 }, d.student, c.student || {});
     c.student.show = c.student.show || {};
-    c.cutoffs = c.cutoffs || d.cutoffs; c.cutoffsExam = c.cutoffsExam || {}; c.exams.forEach(x => { if (!c.cutoffsExam[x.key]) c.cutoffsExam[x.key] = Object.assign({}, c.cutoffs); }); c.minLevel = Object.assign({ on: false, pct: 40 }, c.minLevel || {}); c.rankCuts = RANK_CUTS_FIXED.slice(); if (c.subjectNeis === '과목(학점)' || c.subjectNeis === c.subject) c.subjectNeis = ''; c.seteukContext = c.seteukContext || '';
+    c.cutoffs = c.cutoffs || d.cutoffs; c.cutoffsExam = c.cutoffsExam || {}; c.exams.forEach(x => { if (!c.cutoffsExam[x.key]) c.cutoffsExam[x.key] = Object.assign({}, c.cutoffs); }); c.minLevel = Object.assign({ on: false, pct: 40 }, c.minLevel || {}); c.achScale = +c.achScale === 3 ? 3 : 5; c.rankCuts = RANK_CUTS_FIXED.slice(); if (c.subjectNeis === '과목(학점)' || c.subjectNeis === c.subject) c.subjectNeis = ''; c.seteukContext = c.seteukContext || '';
     t.scores = t.scores || {}; t.status = t.status || {}; t.absent = t.absent || {}; t.roster = t.roster || []; t.seteuk = t.seteuk || {};
   });
   if (!DB.terms.find(t => t.id === DB.currentTermId)) DB.currentTermId = DB.terms[0].id;
@@ -103,7 +106,7 @@ const sname = (sid) => (DB.students[sid] || {}).name || '?';
 /* ---------- 시작 · 잠금 ---------- */
 async function boot() {
   if (!window.crypto || !crypto.subtle) { document.body.innerHTML = '<div class="clay lock"><h2 class="h">지원되지 않는 브라우저</h2><p>최신 Chrome 또는 Edge에서 열어 주세요.</p></div>'; return; }
-  if (API) { setInterval(() => { fetch('/api/ping', { headers: { 'X-Token': API } }).catch(() => { }); }, 4000); setTimeout(() => checkUpdate(false), 1500); }
+  if (API) { setInterval(() => { fetch('/api/ping', { headers: { 'X-Token': API } }).catch(() => { }); }, 4000); window.addEventListener('pagehide', () => { try { navigator.sendBeacon('/api/bye?t=' + encodeURIComponent(API)); } catch (e) { } }); setTimeout(() => checkUpdate(false), 1500); }
   let env;
   try { env = await loadEnv(); } catch (e) { app().innerHTML = `<div class="clay lock"><h2 class="h">자료를 읽지 못했습니다</h2><p class="note">${esc(e.message)}</p></div>`; return; }
   if (!env) { DB = newDB(); migrate(); await persist(); renderApp(); return; }
@@ -233,7 +236,7 @@ function renderView() {
   const bName = bases.find(b => b[0] === UI.vBasis)[1];
   const RK = rankFor(t, R, UI.vBasis), AC = achFor(t, R, UI.vBasis);
   const cols = [['hb', '학번'], ['name', '이름'], ...cfg.areas.map(a => ['a:' + a.id, `${a.name}<br><small class="muted">${fmt(a.max)}</small>`]), ['perf', `수행 합계<br><small class="muted">${fmt(cfg.areas.reduce((x, a) => x + (+a.max || 0), 0))}</small>`],
-    ...cfg.exams.map(x => ['ex:' + x.key, `${x.name}<br><small class="muted">${fmt(x.max)}</small>`]), ['total', '학기말<br>환산'], ['abs', `성취도<br><small class="muted">${esc(bName)}</small>`], ['rank', `석차<br><small class="muted">${esc(bName)}</small>`], ['rel', `석차등급<br><small class="muted">${esc(bName)}</small>`]];
+    ...cfg.exams.map(x => ['ex:' + x.key, `${x.name}<br><small class="muted">${fmt(x.max)}</small>`]), ['total', '학기말<br>환산'], ['abs', `성취도<br><small class="muted">${esc(bName)}</small>`], ['rank', `석차<br><small class="muted">${esc(bName)}</small>`], ['rel', `석차등급<br><small class="muted">${esc(bName)}</small>`]].filter(([c]) => !(isMiddle() && (c === 'rank' || c === 'rel')));
   const val = (r, k) => {
     if (k === 'hb') return +r.hb; if (k === 'name') return sname(r.sid); if (k === 'perf') return r.areas.some(a => a.score != null) ? r.perfSum : null;
     if (k === 'total') return r.complete ? r.total : null;
@@ -268,15 +271,16 @@ function renderView() {
   const missing = isExam ? enrolled - AC.N : 0;
   const pc = (n) => den ? `${fmt(n / den * 100, 1)}%` : '–';
   const cc = AC.cut; const bMax = isExam ? (cfg.exams.find(x => 'ex:' + x.key === UI.vBasis) || { max: 100 }).max : 100; const pctOf = (v) => r6(v / bMax * 100);
-  const achCards = ['A', 'B', 'C', 'D', 'E'].map(g => `<div class="ac ac-${g}${AC.N ? '' : ' empty'}"><div class="ah2"><b>${g}</b><small>${g === 'E' ? `${fmt(cc.D)} 미만` : `${fmt(cc[g])} 이상`}</small></div><div class="ap h">${pc(AC.counts[g])}</div><div class="an2">${AC.counts[g]}명</div></div>`).join('')
-    + (AC.minOn ? `<div class="ac ac-min${AC.N ? '' : ' empty'}"><div class="ah2"><b>I</b><small>${fmt(AC.minPct)}% 미만</small></div><div class="ap h">${pc(AC.under)}</div><div class="an2">${AC.under}명</div></div>` : '');
+  const LT = AC.letters, lastL = LT[LT.length - 1], prevL = LT[LT.length - 2];
+  const achCards = LT.map(g => `<div class="ac ac-${g}${AC.N ? '' : ' empty'}"><div class="ah2"><b>${g}</b><small>${g === lastL ? `${fmt(cc[prevL])} 미만` : `${fmt(cc[g])} 이상`}</small></div><div class="ap h">${pc(AC.counts[g])}</div><div class="an2">${AC.counts[g]}명</div></div>`).join('')
+    + (AC.minOn ? `<div class="ac ac-min${AC.N ? '' : ' empty'}"><div class="ah2"><b>미도달</b><small>${fmt(AC.minPct)}% 미만</small></div><div class="ap h">${pc(AC.under)}</div><div class="an2">${AC.under}명</div></div>` : '');
   const denSeg = isExam ? `<div class="seg dent small-seg" title="성취도 비율의 분모">${[['taken', '응시자 기준'], ['all', '수강자 전체 기준']].map(([v, n]) => `<button data-den="${v}" class="${(DB.settings.denMode || 'taken') === v ? 'on' : ''}">${n}</button>`).join('')}</div>` : '';
-  const cutsHtml = `<section class="clay panel cutbox"><div class="row between"><div class="row"><h3 style="margin:0">등급 기준</h3>
+  const cutsHtml = `<section class="clay panel cutbox"><div class="row between"><div class="row"><h3 style="margin:0">${isMiddle() ? '성취도 기준' : '등급 기준'}</h3>
       <div class="seg dent">${bases.map(([v, n]) => `<button data-basis="${v}" class="${UI.vBasis === v ? 'on' : ''}">${esc(n)}</button>`).join('')}</div>${denSeg}
 </div>
       <span class="note" style="white-space:nowrap">대상 ${RK.N}명${isExam ? ` / 수강자 ${enrolled}명${missing > 0 ? ` (결시·미입력 ${missing}명)` : ''}` : ''}${enrolled < t.roster.length ? ` · 학적변동 제외 ${t.roster.length - enrolled}명` : ''}${RK.avg != null ? ` · 평균 ${fmt(RK.avg, 1)}` : ''}${isExam ? ' · 참고용' : ''}</span></div>
-      <div class="cutgrid" style="grid-template-columns:minmax(0,5fr) minmax(0,${AC.minOn ? 6 : 5}fr)"><div><div class="sub-h">석차등급 컷${RK.N ? '' : `<span class="warn" style="margin-left:10px;font-weight:700">${esc(bName)} 점수가 입력된 학생이 없습니다.</span>`}</div><div class="achs" style="grid-template-columns:repeat(5,minmax(0,1fr))">${RK.cuts.map(c => `<div class="ac g${c.g}${RK.N ? '' : ' empty'}"><div class="ah2"><b>${c.g}등급</b></div><div class="ap h">${c.min == null ? '–' : fmt(c.min, 2)}</div><div class="an2">${c.n}명</div></div>`).join('')}</div></div>
-      <div><div class="sub-h">성취도 비율 <small>${isExam ? (DB.settings.denMode === 'all' ? '수강자 전체 대비' : '응시자 대비') + ' · ' : ''}[과목 설정]에서 ${esc(bName)} 분할점수 변경</small></div><div class="achs" style="grid-template-columns:repeat(${AC.minOn ? 6 : 5},minmax(0,1fr))">${achCards}</div></div></div></section>`;
+      <div class="cutgrid" style="grid-template-columns:${isMiddle() ? '' : 'minmax(0,5fr) '}minmax(0,${LT.length + (AC.minOn ? 1 : 0)}fr)">${isMiddle() ? '' : `<div><div class="sub-h">석차등급 컷${RK.N ? '' : `<span class="warn" style="margin-left:10px;font-weight:700">${esc(bName)} 점수가 입력된 학생이 없습니다.</span>`}</div><div class="achs" style="grid-template-columns:repeat(5,minmax(0,1fr))">${RK.cuts.map(c => `<div class="ac g${c.g}${RK.N ? '' : ' empty'}"><div class="ah2"><b>${c.g}등급</b></div><div class="ap h">${c.min == null ? '–' : fmt(c.min, 2)}</div><div class="an2">${c.n}명</div></div>`).join('')}</div></div>`}
+      <div><div class="sub-h">성취도 비율 <small>${isExam ? (DB.settings.denMode === 'all' ? '수강자 전체 대비' : '응시자 대비') + ' · ' : ''}${isMiddle() ? '중학교 고정 기준 (90·80·70·60)' : `[과목 설정]에서 ${esc(bName)} 분할점수 변경`}</small></div><div class="achs" style="grid-template-columns:repeat(${LT.length + (AC.minOn ? 1 : 0)},minmax(0,1fr))">${achCards}</div></div></div></section>`;
   m.innerHTML = pageHead('전체 성적 조회', `<div class="search" style="width:220px"><input id="vq" placeholder="학번·이름 찾기" value="${esc(UI.vQ)}" autocomplete="off"></div>
       <div class="seg dent">${[['all', '전체'], ...cls.map(c => [String(c), c + '반'])].map(([v, n]) => `<button data-vc="${v}" class="${String(UI.vCls) === v ? 'on' : ''}">${n}</button>`).join('')}</div>`, `${list.length}명 · 제목을 누르면 정렬, 다시 누르면 반대로 · 위 [등급 기준]에서 학기말·시험별 등급을 고를 수 있음 · 이름을 누르면 학생별 조회`)
     + cutsHtml
@@ -377,20 +381,20 @@ function renderInput() {
   const marks = [...new Set(cfg.areas.filter(a => a.type === 'deduct').flatMap(a => a.items.flatMap(it => Object.keys(it.marks || {}))))];
   $('#main').innerHTML = pageHead('성적 입력', subSeg('inSub', [['grid', '성적표'], ['status', '결시·학적변동'], ['import', '불러오기 · 나이스 자료']])) + `<div class="row between"><div class="row">
       <select id="gcls"><option value="all">전체 반</option>${cls.map(c => `<option value="${c}" ${String(c) === String(UI.gridCls) ? 'selected' : ''}>${c}반</option>`).join('')}</select>
-      <button class="btn" id="addB">학생 추가</button><label class="btn" style="font-weight:600"><input type="checkbox" id="minOn" ${cfg.minLevel && cfg.minLevel.on ? 'checked' : ''}> 최소성취수준 보장 과목</label></div>
+      <button class="btn" id="addB">학생 추가</button>${isMiddle() ? '' : `<label class="btn" style="font-weight:600"><input type="checkbox" id="minOn" ${cfg.minLevel && cfg.minLevel.on ? 'checked' : ''}> 최성보(최소 성취수준 보장) 과목</label>`}</div>
       <div class="note">엑셀에서 여러 칸을 복사해 붙여넣으면 아래·오른쪽으로 채워집니다 · Enter = 아래 칸 · 기호는 목록에서 선택 · 이름 클릭 = 학생 정보 수정 · 만점을 넘는 값은 빨간색</div></div>
     ${rows.length ? `<div class="clay gridwrap"><table class="grid" id="grid"><thead><tr><th rowspan="2">학번</th><th rowspan="2">이름</th>
       ${groups.map(g => `<th colspan="${g.n + (cfg.areas.find(a => a.name === g.name) ? 1 : 0)}" class="grp">${esc(g.name)}</th>`).join('')}
-      <th rowspan="2">수행<br>합계</th><th rowspan="2">환산<br>합계</th><th rowspan="2">성취도</th><th rowspan="2">석차<br>등급</th></tr>
+      <th rowspan="2">수행<br>합계</th><th rowspan="2">환산<br>합계</th><th rowspan="2">성취도</th>${isMiddle() ? '' : '<th rowspan="2">석차<br>등급</th>'}</tr>
       <tr>${groups.map(g => { const a = cfg.areas.find(x => x.name === g.name); return cols.filter(c => c.group === g.name).map(c => `<th>${esc(c.label)}${c.max ? `<br><small class="muted">${fmt(c.max)}</small>` : ''}</th>`).join('') + (a ? `<th>점수<br><small class="muted">${fmt(a.max)}</small></th>` : ''); }).join('')}</tr></thead>
       <tbody>${rows.map(e => `<tr data-sid="${e.sid}"><td class="ro">${hakbun(cfg, e)}</td><td class="nm" data-edit="${e.sid}">${esc(sname(e.sid))}</td>
         ${groups.map(g => { const a = cfg.areas.find(x => x.name === g.name); return cols.filter(c => c.group === g.name).map(c => { const v = (t.scores[e.sid] || {})[c.key] ?? ''; return c.mark ? `<td><select data-k="${c.key}">${['', ...c.marks].map(mk => `<option value="${esc(mk)}" ${String(v) === mk ? 'selected' : ''}>${esc(mk || '·')}</option>`).join('')}${v !== '' && !c.marks.includes(String(v)) ? `<option selected>${esc(v)}</option>` : ''}</select></td>` : `<td><input data-k="${c.key}" value="${esc(v)}" inputmode="decimal" data-max="${c.max ?? ''}"></td>`; }).join('') + (a ? `<td class="ro" data-c="a:${a.id}"></td>` : ''); }).join('')}
-        <td class="ro" data-c="perf"></td><td class="ro total" data-c="total"></td><td class="ro" data-c="abs"></td><td class="ro" data-c="rel"></td></tr>`).join('')}</tbody></table></div>
+        <td class="ro" data-c="perf"></td><td class="ro total" data-c="total"></td><td class="ro" data-c="abs"></td>${isMiddle() ? '' : '<td class="ro" data-c="rel"></td>'}</tr>`).join('')}</tbody></table></div>
       ` : '<div class="clay panel note">학생이 없습니다. [불러오기]에서 엑셀을 불러오거나 학생을 추가하세요.</div>'}`;
   bindSeg();
   $('#gcls').onchange = (e) => { UI.gridCls = e.target.value; renderInput(); };
   $('#addB').onclick = () => editStudent(null);
-  $('#minOn').onchange = (e) => { cfg.minLevel = Object.assign({ on: false, pct: 40 }, cfg.minLevel || {}); cfg.minLevel.on = e.target.checked; save(); toast(e.target.checked ? `최소성취수준(${cfg.minLevel.pct}% 미만) 미도달 비율을 전체 성적 조회에 표시합니다` : '최소성취수준 표시를 껐습니다'); };
+  if ($('#minOn')) $('#minOn').onchange = (e) => { cfg.minLevel = Object.assign({ on: false, pct: 40 }, cfg.minLevel || {}); cfg.minLevel.on = e.target.checked; save(); toast(e.target.checked ? `최소성취수준(${cfg.minLevel.pct}% 미만) 미도달 비율을 전체 성적 조회에 표시합니다` : '최소성취수준 표시를 껐습니다'); };
   const grid = $('#grid'); if (!grid) return;
   updateComputed();
   const cells = (tr) => $$('input,select', tr);
@@ -461,7 +465,7 @@ function updateComputed() {
     $('td[data-c="perf"]', tr).textContent = r.areas.some(a => a.score != null) ? fmt(r.perfSum) : '';
     $('td[data-c="total"]', tr).textContent = r.any ? fmt(r.complete ? r.totalR : r.total, r.complete ? t.config.round.decimals : 2) : '';
     $('td[data-c="abs"]', tr).innerHTML = r.abs ? `<span class="tag ${r.abs}">${r.abs}</span>` : '';
-    $('td[data-c="rel"]', tr).textContent = r.rel ? r.rel : '';
+    const relTd = $('td[data-c="rel"]', tr); if (relTd) relTd.textContent = r.rel ? r.rel : '';
     tr.classList.toggle('inc', !r.complete);
   });
 }
@@ -665,7 +669,7 @@ function renderOutput() {
     <div class="pill-row" style="margin-bottom:10px"><label><input type="radio" name="pk" value="perf" checked> 수행평가만</label><label><input type="radio" name="pk" value="all"> 수행 + 정기고사 + 예상 성취도</label></div>
     ${clsChecks('pc', cls)}
     <div class="row" style="margin-top:12px">한 장에 <select id="pp">${[[2, '2명 (1×2)'], [3, '3명 (1×3)'], [4, '4명 (2×2)'], [6, '6명 (2×3)'], [8, '8명 (2×4)'], [10, '10명 (2×5)']].map(([v, n]) => `<option value="${v}" ${v === 8 ? 'selected' : ''}>${n}</option>`).join('')}</select>
-      <label><input type="checkbox" id="pSign" checked> 학생 확인 서명란</label><label><input type="checkbox" id="pRel"> 예상 석차등급도 표시</label><label><input type="checkbox" id="pDetail"> 수행평가 세부 항목도 표시</label></div>
+      <label><input type="checkbox" id="pSign" checked> 학생 확인 서명란</label>${isMiddle() ? '' : '<label><input type="checkbox" id="pRel"> 예상 석차등급도 표시</label>'}<label><input type="checkbox" id="pDetail"> 수행평가 세부 항목도 표시</label></div>
     <div class="row" style="margin-top:14px"><button class="btn primary" id="printB">미리보기·인쇄</button></div></section>`;
   else body = `<section class="clay panel"><h3>전체 성적표 엑셀 (교사용)<small>반별 시트로 만듭니다</small></h3>
     ${clsChecks('fc', cls)}
@@ -678,7 +682,7 @@ function renderOutput() {
   on('#neisLbl', () => askNeisLabel(t).then(ok => ok && renderApp()));
   on('#neisB', () => exportNeis(checkedCls('nc'), $$('#na input:checked').map(x => x.value)));
   if ($('#neisTpl')) $('#neisTpl').onchange = (e) => fillNeisTemplates([...e.target.files], $$('#na input:checked').map(x => x.value));
-  on('#printB', () => printSlips({ kind: $('input[name=pk]:checked').value, cls: checkedCls('pc'), per: +$('#pp').value, sign: $('#pSign').checked, rel: $('#pRel').checked, detail: $('#pDetail').checked }));
+  on('#printB', () => printSlips({ kind: $('input[name=pk]:checked').value, cls: checkedCls('pc'), per: +$('#pp').value, sign: $('#pSign').checked, rel: !!($('#pRel') && $('#pRel').checked), detail: $('#pDetail').checked }));
   on('#fullX', () => exportFull(checkedCls('fc'), $$('#fcol input:checked').map(x => x.value), $('#fOne').checked));
   if ($('#neisTpl')) dropify($('#neisTpl').closest('label'), (fs) => fillNeisTemplates(fs, $$('#na input:checked').map(x => x.value)));
 }
@@ -736,7 +740,7 @@ async function fillNeisTemplates(files, areaIds) {
 }
 function fullCols(cfg) {
   return [{ k: 'detail', n: '수행 세부 항목', def: false }, ...cfg.areas.map(a => ({ k: 'a:' + a.id, n: `${a.name} 점수`, def: true })), { k: 'perf', n: '수행 합계', def: true },
-    ...cfg.exams.map(x => ({ k: 'ex:' + x.key, n: x.name, def: true })), { k: 'conv', n: '반영 환산 점수', def: false }, { k: 'total', n: '학기말 환산', def: true }, { k: 'abs', n: '예상 성취도', def: true }, { k: 'rank', n: '석차', def: true }, { k: 'rel', n: '석차등급', def: true }];
+    ...cfg.exams.map(x => ({ k: 'ex:' + x.key, n: x.name, def: true })), { k: 'conv', n: '반영 환산 점수', def: false }, { k: 'total', n: '학기말 환산', def: true }, { k: 'abs', n: '예상 성취도', def: true }, { k: 'rank', n: '석차', def: true }, { k: 'rel', n: '석차등급', def: true }].filter(c => !(isMiddle() && (c.k === 'rank' || c.k === 'rel')));
 }
 function exportFull(cs, keys, one) {
   const t = T(), cfg = t.config, R = computeTerm(t), detail = gridCols(cfg).filter(c => !c.key.startsWith('ex.'));
@@ -784,7 +788,7 @@ function slipHTML(t, r, name, o) {
       <tr>${r.exams.map(x => `<td>${x.raw == null ? '–' : `${fmt(x.raw)}점 → ${fmt(x.conv)}`}</td>`).join('')}<td>${fmt(r.perfConv)}</td></tr></table>
       <div class="tot"><span>학기말 환산 합계 <b>${r.complete ? fmt(r.totalR, cfg.round.decimals) : '미확정'}</b></span><span>예상 성취도 <b>${r.abs || '–'}</b>${o.rel ? ` · 예상 석차등급 <b>${r.rel || '–'}</b>` : ''}</span></div>`;
   }
-  h += `<div class="ft"><span>${o.kind === 'all' ? `분할점수 A ${fmt(cfg.cutoffs.A)}·B ${fmt(cfg.cutoffs.B)}·C ${fmt(cfg.cutoffs.C)}·D ${fmt(cfg.cutoffs.D)} 이상 · 예상값이며 최종 성적과 다를 수 있음<br>` : ''}${esc(cfg.student.notice || '')}</span>${o.sign ? '<span class="sign">확인 서명</span>' : ''}</div></div>`;
+  h += `<div class="ft"><span>${o.kind === 'all' ? `성취도 기준 ${cutText(cutoffsFor(cfg, 'total'), achLetters(cfg))} · 예상값이며 최종 성적과 다를 수 있음<br>` : ''}${esc(cfg.student.notice || '')}</span>${o.sign ? '<span class="sign">확인 서명</span>' : ''}</div></div>`;
   return h;
 }
 function printSlips(o) {
@@ -845,7 +849,7 @@ function startShow(sid) {
 function renderCheck() {
   const t = T(), cfg = t.config, sh = showOf(cfg);
   const groups = [[['perf', '수행평가 점수'], ['perfDetail', '세부 영역 확인 단추']], ...cfg.exams.map(x => [['ex.' + x.key, x.name]]),
-    [['total', '학기말 환산 합계']], [['abs', '예상 성취도']], [['rel', '예상 석차등급']], [['chart', '성적 그래프'], ['chartAvg', '학급·전체 평균 함께']]];
+    [['total', '학기말 환산 합계']], [['abs', '예상 성취도']], ...(isMiddle() ? [] : [[['rel', '예상 석차등급']]]), [['chart', '성적 그래프'], ['chartAvg', '학급·전체 평균 함께']]];
   const val = (k) => k.startsWith('ex.') ? sh.exams && sh[k] !== false : !!sh[k];
   const optHtml = `<div class="showopt">${groups.map(g => `<div class="grp"><label><input type="checkbox" data-show="${g[0][0]}" ${val(g[0][0]) ? 'checked' : ''}>${esc(g[0][1])}</label>${g[1] && val(g[0][0]) ? `<label class="child"><input type="checkbox" data-show="${g[1][0]}" ${val(g[1][0]) ? 'checked' : ''}>${esc(g[1][1])}</label>` : ''}</div>`).join('')}</div>`;
   const e = ensureSel();
@@ -997,6 +1001,8 @@ const ordBtns = (path, i, n) => `<span class="ord"><button type="button" data-mv
 function renderSettings() {
   const t = T(), cfg = t.config;
   $('#main').innerHTML = pageHead('설정', '', '과목별 영역·반영 비율·분할점수·대상 학생은 [과목 설정]에서 고칩니다.') + `
+  <div class="clay panel"><h3>학교급</h3><div class="row"><div class="seg dent" id="lvSeg">${[['high', '고등학교'], ['middle', '중학교']].map(([v, n]) => `<button data-lv="${v}" class="${(DB.settings.level || 'high') === v ? 'on' : ''}">${n}</button>`).join('')}</div>
+    <span class="note">${isMiddle() ? '중학교: 성취도는 A~E 고정 기준(90·80·70·60%)으로 매기고, 분할점수·석차·석차등급은 쓰지 않습니다.' : '고등학교: 과목마다 성취도 단계(5단계·3단계)·분할점수·최성보를 정하고 석차등급(5등급)을 계산합니다.'}</span></div></div>
   <div class="clay panel" id="aiPanel"><h3>세특 AI</h3>${aiPanel(cfg)}</div>
   <div class="clay panel" id="mobSet"><h3>모바일 (휴대폰·태블릿로 보내기)</h3>${mobSettingsHTML()}</div>
   <div class="clay panel" id="secPanel"><h3>보안 — 교사 비밀번호 ${KEY ? '<small class="ok">설정됨 · 자료 암호화 중</small>' : '<small class="bad">없음</small>'}</h3>
@@ -1056,6 +1062,7 @@ function bindConfig() {
 function bindSettings() {
   const t = T(), cfg = t.config;
   bindConfig();
+  $$('[data-lv]').forEach(b => b.onclick = () => { DB.settings.level = b.dataset.lv; SCHOOL_LEVEL = b.dataset.lv; save(); renderApp(); toast(b.dataset.lv === 'middle' ? '중학교로 바꿨습니다 — 분할점수·석차등급을 빼고 계산합니다' : '고등학교로 바꿨습니다'); });
   const bindAi = () => {
     $$('[data-ai]').forEach(b => b.onclick = () => { DB.settings.aiMode = b.dataset.ai; save(); $('#aiPanel').innerHTML = '<h3>세특 AI</h3>' + aiPanel(cfg); bindAi(); });
     if ($('#subHow')) $('#subHow').onclick = subHowTo;

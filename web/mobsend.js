@@ -29,7 +29,7 @@ function mobilePackage(classes, exp) {
   }
   const remap = (obj) => { const o = {}; Object.entries(obj || {}).forEach(([sid, v]) => { const n = sel.has((t.roster.find(e => e.sid === sid) || {}).cls) ? sid : idmap[sid]; if (n) o[n] = clone(v); }); return o; };
   const cfg = t.config;
-  return { title: `${t.year}학년도 ${t.sem}학기 ${cfg.subject} · ${classes.map(c => c + '반').join(', ')}`, created: Date.now(), exp, term: { id: t.id, year: t.year, sem: t.sem, config: clone(cfg), roster, scores, status: remap(t.status), absent: remap(t.absent) } };
+  return { level: DB.settings.level || 'high', title: `${t.year}학년도 ${t.sem}학기 ${cfg.subject} · ${classes.map(c => c + '반').join(', ')}`, created: Date.now(), exp, term: { id: t.id, year: t.year, sem: t.sem, config: clone(cfg), roster, scores, status: remap(t.status), absent: remap(t.absent) } };
 }
 
 function openMobileSend() {
