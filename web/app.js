@@ -89,7 +89,7 @@ function migrate() {
     const c = t.config;
     c.round = Object.assign({}, d.round, c.round || {}); c.student = Object.assign({ show: {}, seconds: 60 }, d.student, c.student || {});
     c.student.show = c.student.show || {};
-    c.cutoffs = c.cutoffs || d.cutoffs; c.cutoffsExam = c.cutoffsExam || {}; c.exams.forEach(x => { if (!c.cutoffsExam[x.key]) c.cutoffsExam[x.key] = Object.assign({}, c.cutoffs); }); c.minLevel = Object.assign({ on: false, pct: 40 }, c.minLevel || {}); c.rankCuts = RANK_CUTS_FIXED.slice(); c.seteukContext = c.seteukContext || '';
+    c.cutoffs = c.cutoffs || d.cutoffs; c.cutoffsExam = c.cutoffsExam || {}; c.exams.forEach(x => { if (!c.cutoffsExam[x.key]) c.cutoffsExam[x.key] = Object.assign({}, c.cutoffs); }); c.minLevel = Object.assign({ on: false, pct: 40 }, c.minLevel || {}); c.rankCuts = RANK_CUTS_FIXED.slice(); if (c.subjectNeis === '과목(학점)' || c.subjectNeis === c.subject) c.subjectNeis = ''; c.seteukContext = c.seteukContext || '';
     t.scores = t.scores || {}; t.roster = t.roster || []; t.seteuk = t.seteuk || {};
   });
   if (!DB.terms.find(t => t.id === DB.currentTermId)) DB.currentTermId = DB.terms[0].id;
@@ -655,9 +655,10 @@ function renderOutput() {
   const seg = subSeg('outSub', [['neis', '나이스 일괄등록'], ['slip', '확인표 인쇄'], ['xlsx', '전체 성적표']]);
   let body = '';
   if (UI.outSub === 'neis') body = `<section class="clay panel"><h3>나이스 수행평가 일괄 등록 파일<small>올려주신 양식(과목·반·번호·성명 + 영역별 만점/점수)과 같은 모양으로 반마다 한 파일</small></h3>
+    <div class="row" style="margin-bottom:10px"><span>나이스 과목 표기</span> <b class="dent" style="padding:4px 12px;border-radius:999px">${esc(neisLabel(cfg) || '정하지 않음')}</b> <button class="btn small" id="neisLbl">바꾸기</button><span class="note">나이스 화면의 과목 표기와 글자 하나까지 같아야 올라갑니다 (예: 미적분Ⅰ(4)).</span></div>
     ${clsChecks('nc', cls)}<div class="pill-row" style="margin-top:10px" id="na">${cfg.areas.map(a => `<label><input type="checkbox" value="${a.id}" checked>${esc(a.neisName || a.name)} (${fmt(a.max)})</label>`).join('')}</div>
     <div class="row" style="margin-top:14px"><button class="btn primary" id="neisB">반별 파일 만들기</button><label class="btn">나이스 양식 파일에 채우기<input type="file" id="neisTpl" accept=".xlsx" multiple hidden></label></div>
-    <div class="note" style="margin-top:8px">나이스에서 내려받은 양식(학생 명단이 들어 있는 파일)을 고르면, 반·번호로 학생을 찾아 영역 제목이 같은 열에 점수를 채운 파일을 만듭니다. 모든 칸은 양식처럼 텍스트 형식입니다.</div><div id="neisWarn"></div></section>`;
+    <div class="note" style="margin-top:8px">나이스 [수행평가 파일일괄등록]에서 내려받은 양식을 고르면 그 파일에 과목·반·번호·성명·점수를 채운 파일을 만듭니다. 양식에 학생 줄이 있으면 반·번호로 찾아 점수만 채우고, 제목만 있으면 위에서 고른 반의 학생 줄을 넣습니다. 모든 칸은 텍스트 형식입니다.</div><div id="neisWarn"></div></section>`;
   else if (UI.outSub === 'slip') body = `<section class="clay panel"><h3>개별 성적 확인표 인쇄<small>A4 한 장에 여러 명 · 점선을 따라 자르세요</small></h3>
     <div class="pill-row" style="margin-bottom:10px"><label><input type="radio" name="pk" value="perf" checked> 수행평가만</label><label><input type="radio" name="pk" value="all"> 수행 + 정기고사 + 예상 성취도</label></div>
     ${clsChecks('pc', cls)}
@@ -672,6 +673,7 @@ function renderOutput() {
   $('#main').innerHTML = pageHead('출력', seg) + body;
   bindSeg();
   const on = (id, f) => { const el = $(id); if (el) el.onclick = f; };
+  on('#neisLbl', () => askNeisLabel(t).then(ok => ok && renderApp()));
   on('#neisB', () => exportNeis(checkedCls('nc'), $$('#na input:checked').map(x => x.value)));
   if ($('#neisTpl')) $('#neisTpl').onchange = (e) => fillNeisTemplates([...e.target.files], $$('#na input:checked').map(x => x.value));
   on('#printB', () => printSlips({ kind: $('input[name=pk]:checked').value, cls: checkedCls('pc'), per: +$('#pp').value, sign: $('#pSign').checked, rel: $('#pRel').checked, detail: $('#pDetail').checked }));
@@ -682,19 +684,23 @@ function neisSheet(t, list, areaIds) {
   const cfg = t.config, R = computeTerm(t), areas = cfg.areas.filter(a => areaIds.includes(a.id));
   const rows = [['과목', '반', '번호', '성명', ...areas.map(a => a.neisName || a.name)], [null, null, null, null, ...areas.map(a => `만점(${fmt(a.max)})`)], [null, null, null, null, ...areas.map(() => '점수')]];
   const miss = [];
-  list.forEach(e => { const r = R[e.sid]; rows.push([cfg.subjectNeis, String(e.cls), String(e.no), sname(e.sid), ...areas.map(a => { const x = r.areas.find(y => y.id === a.id); if (x.score == null || x.incomplete) miss.push(`${r.hb} ${sname(e.sid)} – ${a.name}${x.incomplete ? ' (일부 미입력)' : ''}`); return x.score == null ? '' : String(x.score); })]); });
+  const lbl = neisLabel(cfg);
+  list.forEach(e => { const r = R[e.sid]; rows.push([lbl, String(e.cls), String(e.no), sname(e.sid), ...areas.map(a => { const x = r.areas.find(y => y.id === a.id); if (x.score == null || x.incomplete) miss.push(`${r.hb} ${sname(e.sid)} – ${a.name}${x.incomplete ? ' (일부 미입력)' : ''}`); return x.score == null ? '' : String(x.score); })]); });
   const head = (v) => ({ v, s: 'h' });
   for (let i = 0; i < 3; i++) rows[i] = rows[i].map(v => head(v ?? ''));
   return { sheet: { name: 'empty0', rows, textAll: true, merges: ['A1:A3', 'B1:B3', 'C1:C3', 'D1:D3'], cols: [12, 7, 7, 10, ...areas.map(() => 21)] }, miss };
 }
-function exportNeis(cs, areaIds) {
+async function exportNeis(cs, areaIds) {
   const t = T(); if (!cs.length || !areaIds.length) { toast('반과 영역을 하나 이상 고르세요'); return; }
+  if (!neisLabelOk(t.config) && !(await askNeisLabel(t))) return;
   let miss = [];
   cs.forEach((c, i) => { const { sheet, miss: m } = neisSheet(t, rosterSorted(t).filter(e => e.cls === c), areaIds); miss = miss.concat(m); setTimeout(() => download(`수행평가_일괄_등록_${t.config.subject}_${c}반.xlsx`, XIO.writeXlsx([sheet])), i * (API ? 50 : 400)); });
   $('#neisWarn').innerHTML = miss.length ? `<p class="warn">확인이 필요한 점수 ${miss.length}건 (빈칸 또는 일부 항목 미입력) — 나이스 입력 전에 확인하세요.</p><div class="note" style="max-height:160px;overflow:auto">${miss.map(esc).join('<br>')}</div>` : '<p class="ok">모든 학생 점수가 채워졌습니다.</p>';
 }
 async function fillNeisTemplates(files, areaIds) {
-  const t = T(), cfg = t.config, R = computeTerm(t); const areas = cfg.areas.filter(a => areaIds.includes(a.id)); const out = [];
+  const t = T(), cfg = t.config, R = computeTerm(t);
+  if (!neisLabelOk(cfg) && !(await askNeisLabel(t))) return;
+  const lbl = neisLabel(cfg), cs = checkedCls('nc'); const areas = cfg.areas.filter(a => areaIds.includes(a.id)); const out = [];
   for (const f of files) {
     try {
       const sh = (await XIO.readAny(f))[0]; const rows = sh.rows.map(r => [...r]);
@@ -702,17 +708,26 @@ async function fillNeisTemplates(files, areaIds) {
       const h = rows[hi].map(normH); const cC = h.indexOf('반'), cN = h.indexOf('번호'), cNm = Math.max(h.indexOf('성명'), h.indexOf('이름'));
       const acol = {}; areas.forEach(a => { const i = h.findIndex(x => x && (x === normH(a.neisName) || x === normH(a.name) || x.includes(normH(a.name)))); if (i >= 0) acol[a.id] = i; });
       let filled = 0, unk = [];
+      const cS = h.indexOf('과목');
+      const headerRows0 = hi + 1 + (rows[hi + 1] && num((rows[hi + 1] || [])[cN]) == null ? 2 : 0);
+      const hasStudents = rows.slice(headerRows0).some(r => r && num(r[cN]) != null);
+      if (!hasStudents) { // 제목만 있는 나이스 양식: 고른 반의 학생 줄을 넣는다
+        rows.length = headerRows0;
+        rosterSorted(t).filter(e => cs.includes(e.cls)).forEach(e => { const r = []; if (cS >= 0) r[cS] = lbl; r[cC] = String(e.cls); r[cN] = String(e.no); if (cNm >= 0) r[cNm] = sname(e.sid); rows.push(r); });
+      }
       for (let i = hi + 1; i < rows.length; i++) {
         const r = rows[i]; if (!r || num(r[cN]) == null) continue;
         const e = t.roster.find(x => x.cls === num(r[cC]) && x.no === num(r[cN]));
         if (!e) { unk.push(`${r[cC]}반 ${r[cN]}번 ${r[cNm] ?? ''}`); continue; }
+        if (cS >= 0 && i >= headerRows0) r[cS] = lbl;
+        for (let k = 0; k < r.length; k++) if (r[k] === undefined) r[k] = '';
         areas.forEach(a => { if (acol[a.id] == null) return; const s = R[e.sid].areas.find(y => y.id === a.id).score; r[acol[a.id]] = s == null ? '' : String(s); if (s != null) filled++; });
       }
       const headerRows = hi + 1 + (rows[hi + 1] && num((rows[hi + 1] || [])[cN]) == null ? 2 : 0);
       const merges = []; if (headerRows === 3 && hi === 0) [0, 1, 2, 3].forEach(c => merges.push(`${XIO.numToCol(c)}1:${XIO.numToCol(c)}3`));
       const sheet = { name: sh.name || 'empty0', rows: rows.map((r, i) => (r || []).map(v => i < headerRows ? { v: v ?? '', s: 'h' } : (v == null ? '' : String(v)))), textAll: true, merges, cols: [12, 7, 7, 10, ...Array(Math.max(0, rows[hi].length - 4)).fill(21)] };
       download(f.name.replace(/\.xlsx$/i, '') + '_점수입력.xlsx', XIO.writeXlsx([sheet]));
-      out.push(`${f.name}: ${filled}칸 채움${Object.keys(acol).length < areas.length ? ` · 제목을 못 찾은 영역: ${areas.filter(a => acol[a.id] == null).map(a => a.neisName).join(', ')}` : ''}${unk.length ? ` · 명단에 없는 학생 ${unk.length}명 (${unk.slice(0, 5).join(', ')})` : ''}`);
+      out.push(`${f.name}: ${filled}칸 채움${!hasStudents ? ` · ${cs.map(c => c + '반').join(', ')} 학생 줄을 넣음${cs.length > 1 ? ' (나이스 양식이 반별이면 반을 하나만 골라 다시 만드세요)' : ''}` : ''}${Object.keys(acol).length < areas.length ? ` · 제목을 못 찾은 영역: ${areas.filter(a => acol[a.id] == null).map(a => a.neisName).join(', ')}` : ''}${unk.length ? ` · 명단에 없는 학생 ${unk.length}명 (${unk.slice(0, 5).join(', ')})` : ''}`);
     } catch (err) { out.push(`${f.name}: 실패 – ${err.message}`); }
   }
   $('#neisWarn').innerHTML = `<div class="note">${out.map(esc).join('<br>')}</div>`;
@@ -1096,3 +1111,28 @@ function copyBtns(root) {
 }
 /* 외부 주소는 기본 브라우저로 */
 document.addEventListener('click', (e) => { const a = e.target.closest('a[data-url]'); if (!a) return; e.preventDefault(); openURL(a.dataset.url); });
+
+/* 나이스 과목 표기: 나이스 화면 그대로 "과목명(학점)" — 예) 미적분Ⅰ(4) */
+function neisLabel(cfg) {
+  let v = (cfg.subjectNeis || '').trim();
+  if (!v || v === '과목(학점)') v = cfg.credit ? `${cfg.subject}(${cfg.credit})` : '';
+  return v.replace(/([가-힣])\s*(III|II|I)(?=\s*\(|$)/, (m, a, r) => a + ({ I: 'Ⅰ', II: 'Ⅱ', III: 'Ⅲ' })[r]);
+}
+const neisLabelOk = (cfg) => /\S\(\d+(\.\d+)?\)$/.test(neisLabel(cfg));
+function askNeisLabel(t) {
+  const cfg = t.config, cur = neisLabel(cfg);
+  return new Promise(res => {
+    modal(`<h2>나이스 과목 표기</h2>
+      <p class="note">나이스는 엑셀의 과목 칸이 나이스 화면의 과목 표기와 똑같아야 받아 줍니다. 나이스 화면에 보이는 그대로 적어 주세요.<br>예) 화면에 <b>미적분Ⅰ(4)</b>로 나오면 과목명 <b>미적분Ⅰ</b>, 학점 <b>4</b></p>
+      <div class="form-grid"><label>과목명<input id="nlS" value="${esc((cur.match(/^(.*)\(\d+(\.\d+)?\)$/) || [])[1] || cfg.subject)}"></label><label>학점<input id="nlC" type="number" min="1" value="${esc(cfg.credit || ((cur.match(/\((\d+)\)$/) || [])[1]) || '')}"></label></div>
+      <p>엑셀에 들어갈 값: <b id="nlP"></b></p>
+      <p class="note">로마 숫자는 Ⅰ·Ⅱ(특수문자)로 씁니다. 영문 I를 넣어도 자동으로 Ⅰ로 바꿉니다.</p>
+      <div class="row" style="justify-content:flex-end;margin-top:12px"><button class="btn" id="nlN">취소</button><button class="btn primary" id="nlY">저장</button></div>`, (m, close) => {
+      const val = () => { const c = { subject: $('#nlS', m).value.trim(), credit: +$('#nlC', m).value || '', subjectNeis: '' }; return { c, l: neisLabel(c) }; };
+      const paint = () => { $('#nlP', m).textContent = val().l || '—'; }; paint();
+      $('#nlS', m).oninput = paint; $('#nlC', m).oninput = paint;
+      $('#nlN', m).onclick = () => { close(); res(false); };
+      $('#nlY', m).onclick = () => { const { c, l } = val(); if (!c.subject || !c.credit) { toast('과목명과 학점을 넣으세요'); return; } cfg.credit = c.credit; cfg.subjectNeis = l; save(); close(); toast('나이스 과목 표기: ' + l); res(true); };
+    });
+  });
+}

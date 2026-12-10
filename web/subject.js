@@ -50,7 +50,7 @@ function addSubject() {
   const t = T(), [y, s] = nowTerm();
   modal(`<h2>과목 추가</h2>
     <div class="form-grid"><label>학년도<input type="number" id="ny" value="${y}"></label><label>학기<select id="ns"><option value="1" ${s === 1 ? 'selected' : ''}>1학기</option><option value="2" ${s === 2 ? 'selected' : ''}>2학기</option></select></label>
-    <label>과목명<input id="nsub" placeholder="예) 미적분Ⅰ"></label><label>학년 (학번 첫 자리)<input type="number" id="ng" value="${t.config.grade || 2}"></label></div>
+    <label>과목명 (나이스 표기 그대로)<input id="nsub" placeholder="예) 미적분Ⅰ"></label><label>학점<input type="number" id="ncr" min="1" placeholder="예) 4"></label><label>학년 (학번 첫 자리)<input type="number" id="ng" value="${t.config.grade || 2}"></label></div>
     <label style="display:block;margin-top:12px">평가 설정 가져오기 <select id="ncfg"><option value="">기본 예시로 시작</option>${termsSorted().reverse().map(x => `<option value="${x.id}" ${x.id === t.id ? 'selected' : ''}>${esc(termLabel(x))}의 영역·반영 비율·분할점수</option>`).join('')}</select></label>
     <div class="note" style="margin-top:6px">만들면 바로 <b>대상 학생 등록</b>으로 넘어갑니다.</div>
     <div class="row" style="justify-content:flex-end;margin-top:14px"><button class="btn" data-close>취소</button><button class="btn primary" id="nok">추가하고 학생 등록</button></div>`, (m, close) => {
@@ -60,7 +60,7 @@ function addSubject() {
       if (!year || !sub) { toast('학년도와 과목명을 입력하세요'); return; }
       if (DB.terms.some(x => x.year === year && x.sem === sem && x.config.subject === sub)) { toast('같은 학기에 같은 과목이 이미 있습니다'); return; }
       const src = DB.terms.find(x => x.id === $('#ncfg', m).value);
-      const c = src ? clone(src.config) : defaultConfig(); c.subject = sub; c.subjectNeis = sub; c.grade = g || c.grade; c.seteukContext = src ? c.seteukContext : '';
+      const c = src ? clone(src.config) : defaultConfig(); c.subject = sub; c.credit = +$('#ncr', m).value || ''; c.subjectNeis = ''; c.grade = g || c.grade; c.seteukContext = src ? c.seteukContext : '';
       const nt = newTerm(year, sem, c); nt.seteuk = {}; DB.terms.push(nt); DB.currentTermId = nt.id;
       UI.tab = 'subject'; UI.subSec = 'roster'; UI.sid = null; UI.cls = null; save(); close(); renderApp();
       toast('대상 학생을 등록하세요', 3000);
@@ -100,7 +100,7 @@ function renderSubject() {
 }
 function subjBasic(t) {
   return `<div class="clay panel"><h3>기본 정보</h3><div class="form-grid">
-    <label>학년도${inp('T.year', 'number')}</label><label>학기${inp('T.sem', 'number')}</label><label>과목명${inp('T.config.subject')}</label><label>나이스 과목 표기 (일괄등록 파일)${inp('T.config.subjectNeis')}</label><label>학년 (학번 첫 자리)${inp('T.config.grade', 'number')}</label><label>학교 이름 (화면 표시)${inp('S.school')}</label></div></div>
+    <label>학년도${inp('T.year', 'number')}</label><label>학기${inp('T.sem', 'number')}</label><label>과목명${inp('T.config.subject')}</label><label>학점${inp('T.config.credit', 'number')}</label><label>나이스 과목 표기 (비우면 과목명(학점))${inp('T.config.subjectNeis', 'text', `placeholder="${esc(neisLabel(t.config) || '예) 미적분Ⅰ(4)')}"`)}</label><label>학년 (학번 첫 자리)${inp('T.config.grade', 'number')}</label><label>학교 이름 (화면 표시)${inp('S.school')}</label></div></div>
   <div class="clay panel"><h3>과목 목록</h3>
     <table class="mini"><tr><th>과목</th><th>학생</th><th></th></tr>${termsSorted().reverse().map(x => `<tr><td>${x.id === t.id ? '<b>' : ''}${esc(termLabel(x))}${x.id === t.id ? '</b> (지금 보는 과목)' : ''}</td><td>${x.roster.length}명</td><td>${x.id !== t.id ? `<button class="btn small" data-sel="${x.id}">열기</button>` : ''} ${DB.terms.length > 1 ? `<button class="btn small danger" data-tdel="${x.id}">삭제</button>` : ''}</td></tr>`).join('')}</table>
     <div class="row" style="margin-top:10px"><button class="btn primary" id="sAdd">과목 추가</button><span class="note">같은 학년도의 다른 과목은 학번·이름이 같으면, 다음 학년도는 이름이 같으면(동명이인이 없을 때) 같은 학생으로 자동 연결됩니다.</span></div></div>`;

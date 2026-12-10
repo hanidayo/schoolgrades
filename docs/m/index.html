@@ -132,7 +132,7 @@ function marksToStr(o) { return Object.entries(o || {}).map(([k, v]) => `${k}:${
 
 function defaultConfig() {
   return {
-    subject: '과목', subjectNeis: '과목(학점)', grade: 2,
+    subject: '과목', subjectNeis: '', credit: '', grade: 2,
     areas: [
       {
         id: 'a1', name: '수행평가 1', neisName: '수행평가 1', max: 20, type: 'scale', method: '', desc: '',
