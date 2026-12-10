@@ -46,7 +46,7 @@ function renderDash(v, opt = {}) {
   if (v.abs) badges.push(`<div class="blob abs-${v.abs}"><small>예상 성취도</small><b>${v.abs}</b></div>`);
   if (v.rel) badges.push(`<div class="blob rel"><small>예상 석차등급</small><b>${v.rel}<span>등급</span></b></div>`);
   if (v.showTotal && v.total != null) badges.push(`<div class="dent ring"><small>학기말 환산 합계</small><b>${v.complete ? fmt(v.totalR, v.decimals) : '미확정'}</b>${v.rank ? `<small>석차 ${v.rank}${v.ties > 1 ? `(동점 ${v.ties})` : ''} / ${v.N}</small>` : ''}</div>`);
-  out += card('c-head', `<div class="who"><div class="ttl">${esc(v.title)}</div><div class="hb">${esc(v.hb)}</div><div class="nm h">${esc(v.name)}</div></div><div class="badges">${badges.join('')}</div>`);
+  out += card('c-head', `<div class="who"><div class="ttl">${esc(v.title)}${opt.headBtn || ''}</div><div class="hb">${esc(v.hb)}</div><div class="nm h">${esc(v.name)}</div></div><div class="badges">${badges.join('')}</div>`);
   if (v.areas) {
     const areas = v.areas.map(a => {
       let pop = '';

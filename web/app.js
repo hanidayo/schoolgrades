@@ -1,6 +1,6 @@
 /* ===== 교사용 앱 ===== */
 const LS = 'scorecheck.v1';
-const APP_VERSION = '1.3', APP_REPO = 'hanidayo/schoolgrades', APP_AUTHOR = 'hanidayo';
+const APP_VERSION = '1.4', APP_REPO = 'hanidayo/schoolgrades', APP_AUTHOR = 'hanidayo';
 let UPDATE = null;
 const API = (() => { try { return location.protocol.startsWith('http') ? new URLSearchParams(location.search).get('t') : null; } catch (e) { return null; } })();
 let DB = null, KEY = null, SALT = null;
@@ -89,7 +89,7 @@ function migrate() {
     const c = t.config;
     c.round = Object.assign({}, d.round, c.round || {}); c.student = Object.assign({ show: {}, seconds: 60 }, d.student, c.student || {});
     c.student.show = c.student.show || {};
-    c.cutoffs = c.cutoffs || d.cutoffs; c.cutoffsExam = c.cutoffsExam || {}; c.exams.forEach(x => { if (!c.cutoffsExam[x.key]) c.cutoffsExam[x.key] = Object.assign({}, c.cutoffs); }); c.minLevel = Object.assign({ on: false, pct: 40 }, c.minLevel || {}); c.rankCuts = c.rankCuts || d.rankCuts; c.seteukContext = c.seteukContext || '';
+    c.cutoffs = c.cutoffs || d.cutoffs; c.cutoffsExam = c.cutoffsExam || {}; c.exams.forEach(x => { if (!c.cutoffsExam[x.key]) c.cutoffsExam[x.key] = Object.assign({}, c.cutoffs); }); c.minLevel = Object.assign({ on: false, pct: 40 }, c.minLevel || {}); c.rankCuts = RANK_CUTS_FIXED.slice(); c.seteukContext = c.seteukContext || '';
     t.scores = t.scores || {}; t.roster = t.roster || []; t.seteuk = t.seteuk || {};
   });
   if (!DB.terms.find(t => t.id === DB.currentTermId)) DB.currentTermId = DB.terms[0].id;
@@ -136,15 +136,16 @@ const ICON = {
   output: '<path d="M6 9V3h12v6"></path><rect x="3" y="9" width="18" height="8" rx="2"></rect><path d="M7 14h10v7H7z"></path>',
   memo: '<path d="M4 20h4L19 9l-4-4L4 16z"></path>',
   check: '<path d="M22 10 12 5 2 10l10 5 10-5z"></path><path d="M6 12v5c3 2 9 2 12 0v-5"></path>',
+  subject: '<path d="M4 5a2 2 0 0 1 2-2h12v16H6a2 2 0 0 0-2 2z"></path><path d="M4 21V5M8 7h6M8 11h6"></path>',
   settings: '<circle cx="12" cy="12" r="3"></circle><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"></path>'
 };
-const TABS = [['view', '전체 성적 조회'], ['counsel', '학생별 조회'], ['input', '성적 입력'], ['output', '출력'], ['memo', '메모·세특'], ['check', '학생 확인'], ['settings', '설정']];
+const TABS = [['view', '전체 성적 조회'], ['counsel', '학생별 조회'], ['input', '성적 입력'], ['output', '출력'], ['memo', '메모·세특'], ['check', '학생 확인'], ['subject', '과목 설정'], ['settings', '설정']];
 const svg = (p, s = 20) => `<svg aria-hidden="true" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`;
 function renderApp() {
   const t = T(); const withList = UI.tab === 'memo' && t.roster.length;
   app().innerHTML = `<div class="shell"><aside class="clay side">
     <div class="logo"><div class="mark puff">${svg('<path d="M4 19V9M10 19V5M16 19v-7M22 19H2"></path>', 22).replace('currentColor', '#fff')}</div><div><div class="t h">성적 확인</div><div class="s">${esc(DB.settings.school || '성적 관리 프로그램')}</div></div></div>
-    <select id="termSel">${termsSorted().map(x => `<option value="${x.id}" ${x.id === t.id ? 'selected' : ''}>${esc(termLabel(x))}</option>`).join('')}</select>
+    <div class="termrow"><select id="termSel" title="과목 고르기">${termsSorted().reverse().map(x => `<option value="${x.id}" ${x.id === t.id ? 'selected' : ''}>${esc(termLabel(x))}</option>`).join('')}<option value="__add">＋ 과목 추가…</option></select><button class="ibtn" id="termAdd" title="과목 추가" aria-label="과목 추가">${svg('<path d="M12 5v14M5 12h14"></path>', 17)}</button></div>
     ${TABS.map(([k, n]) => `<button class="nav ${UI.tab === k ? 'on' : ''}" data-tab="${k}">${svg(ICON[k])}${n}</button>`).join('')}
     <div class="grow"></div>
     ${UPDATE && UPDATE.newer ? `<button class="banner upd" id="updB">새 버전 ${esc(UPDATE.latest)}이 있어요.<br><b>눌러서 업데이트</b></button>` : ''}
@@ -155,14 +156,15 @@ function renderApp() {
       ${KEY ? `<button class="ibtn" id="lockBtn" title="잠그기" aria-label="잠그기">${svg('<rect x="4" y="11" width="16" height="10" rx="2"></rect><path d="M8 11V7a4 4 0 0 1 8 0v4"></path>', 17)}</button>` : ''}
     </div><div class="ver">v${APP_VERSION} · 만든 사람 ${APP_AUTHOR}</div><div class="ver" id="savestate"></div></div>
   </aside>${withList ? '<section class="clay listcol" id="lc"></section>' : ''}<div class="content" id="main"></div></div>`;
-  $('#termSel').onchange = (e) => { DB.currentTermId = e.target.value; UI.sid = null; UI.cls = null; save(); renderApp(); };
+  $('#termSel').onchange = (e) => { if (e.target.value === '__add') { e.target.value = t.id; addSubject(); return; } const prevSid = UI.sid; DB.currentTermId = e.target.value; UI.cls = null; UI.sid = T().roster.some(x => x.sid === prevSid) ? prevSid : null; save(); renderApp(); };
+  $('#termAdd').onclick = addSubject;
   $$('.nav').forEach(b => b.onclick = () => { UI.tab = b.dataset.tab; renderApp(); });
   if (KEY) $('#lockBtn').onclick = lockNow;
   $('#ghB').onclick = () => openURL(`https://github.com/${APP_REPO}`);
   if ($('#updC')) $('#updC').onclick = () => checkUpdate(true);
   if ($('#updB')) $('#updB').onclick = () => showUpdate();
   if (withList) renderListCol();
-  ({ view: renderView, counsel: renderCounsel, input: renderInput, output: renderOutput, memo: renderMemo, check: renderCheck, settings: renderSettings })[UI.tab]();
+  ({ view: renderView, counsel: renderCounsel, input: renderInput, output: renderOutput, memo: renderMemo, check: renderCheck, subject: renderSubject, settings: renderSettings })[UI.tab]();
 }
 function ensureSel() {
   const t = T(), list = rosterSorted(t); if (!list.length) return null;
@@ -272,7 +274,7 @@ function renderView() {
 </div>
       <span class="note" style="white-space:nowrap">대상 ${RK.N}명${isExam ? ` / 수강자 ${t.roster.length}명${missing > 0 ? ` (미응시·미입력 ${missing}명)` : ''}` : ''}${RK.avg != null ? ` · 평균 ${fmt(RK.avg, 1)}` : ''}${isExam ? ' · 참고용' : ''}</span></div>
       <div class="cutgrid" style="grid-template-columns:minmax(0,5fr) minmax(0,${AC.minOn ? 6 : 5}fr)"><div><div class="sub-h">석차등급 컷${RK.N ? '' : `<span class="warn" style="margin-left:10px;font-weight:700">${esc(bName)} 점수가 입력된 학생이 없습니다.</span>`}</div><div class="achs" style="grid-template-columns:repeat(5,minmax(0,1fr))">${RK.cuts.map(c => `<div class="ac g${c.g}${RK.N ? '' : ' empty'}"><div class="ah2"><b>${c.g}등급</b></div><div class="ap h">${c.min == null ? '–' : fmt(c.min, 2)}</div><div class="an2">${c.n}명</div></div>`).join('')}</div></div>
-      <div><div class="sub-h">성취도 비율 <small>${isExam ? (DB.settings.denMode === 'all' ? '수강자 전체 대비' : '응시자 대비') + ' · ' : ''}[설정]에서 ${esc(bName)} 분할점수 변경</small></div><div class="achs" style="grid-template-columns:repeat(${AC.minOn ? 6 : 5},minmax(0,1fr))">${achCards}</div></div></div></section>`;
+      <div><div class="sub-h">성취도 비율 <small>${isExam ? (DB.settings.denMode === 'all' ? '수강자 전체 대비' : '응시자 대비') + ' · ' : ''}[과목 설정]에서 ${esc(bName)} 분할점수 변경</small></div><div class="achs" style="grid-template-columns:repeat(${AC.minOn ? 6 : 5},minmax(0,1fr))">${achCards}</div></div></div></section>`;
   m.innerHTML = pageHead('전체 성적 조회', `<div class="search" style="width:220px"><input id="vq" placeholder="학번·이름 찾기" value="${esc(UI.vQ)}" autocomplete="off"></div>
       <div class="seg dent">${[['all', '전체'], ...cls.map(c => [String(c), c + '반'])].map(([v, n]) => `<button data-vc="${v}" class="${String(UI.vCls) === v ? 'on' : ''}">${n}</button>`).join('')}</div>`, `${list.length}명 · 제목을 누르면 정렬, 다시 누르면 반대로 · 위 [등급 기준]에서 학기말·시험별 등급을 고를 수 있음 · 이름을 누르면 학생별 조회`)
     + cutsHtml
@@ -305,10 +307,11 @@ function renderCounsel() {
   m.innerHTML = navRow(e, `<div class="search" style="width:240px"><input id="q" placeholder="학번·이름 검색" autocomplete="off"><div class="sugg" id="sugg" hidden></div></div>
       <select id="cSel">${cls.map(c => `<option value="${c}" ${c === e.cls ? 'selected' : ''}>${c}반</option>`).join('')}</select>
       <button class="btn" id="counselB">상담 자료 인쇄</button><button class="btn" id="backB">전체 성적 조회</button>`)
-    + renderDash(studentView(t, R[e.sid], st.name, { teacher: true, R }), { extra: counselExtra(t, R, e.sid, true) });
+    + renderDash(studentView(t, R[e.sid], st.name, { teacher: true, R }), { extra: counselExtra(t, R, e.sid, true), headBtn: `<button class="btn small" id="otherB">다른 과목 보기${(n => n ? ` <b>${n}</b>` : '')(DB.terms.filter(o => o !== t && o.roster.some(x => x.sid === e.sid)).length)}</button>` });
   bindNav(); bindSearch($('#q'), $('#sugg'));
   $('#cSel').onchange = (ev) => { const c = +ev.target.value; UI.sid = rosterSorted(t).find(x => x.cls === c).sid; renderApp(); };
   $('#counselB').onclick = () => printCounsel(e.sid);
+  $('#otherB').onclick = () => otherSubjects(e.sid);
   $('#backB').onclick = () => { UI.tab = 'view'; renderApp(); };
   $('#toMemo').onclick = () => { UI.tab = 'memo'; renderApp(); };
   const addQ = () => { const tx = $('#qmemo').value.trim(); if (!tx) return; st.memos.push({ id: uid('m'), date: today(), termId: t.id, cat: '수업', text: tx }); save(); renderApp(); };
@@ -316,18 +319,18 @@ function renderCounsel() {
 }
 function emptyHelp() {
   return `<section class="clay panel" style="max-width:760px"><h3>시작하기</h3>
-  <ol class="note" style="font-size:14px"><li>[설정]에서 이번 학기 수행평가 영역·척도·반영 비율·분할점수를 확인합니다. (처음에는 예시 설정이 들어 있으니 과목에 맞게 고치세요)</li>
+  <ol class="note" style="font-size:14px"><li>[과목 설정]에서 대상 학생 명렬을 넣고, 수행평가 영역·척도·반영 비율·분할점수를 확인합니다. (처음에는 예시 설정이 들어 있으니 과목에 맞게 고치세요)</li>
   <li>[성적 입력 → 불러오기]에서 수행평가 점수 엑셀을 불러오면 명단과 점수가 함께 들어옵니다.</li>
   <li>중간·기말 점수는 나이스 자료를 붙여넣거나 불러옵니다.</li>
   <li>[설정 → 보안]에서 교사 비밀번호를 정하면 자료가 암호화되고 학생 확인 모드를 쓸 수 있습니다.</li></ol>
-  <div class="row"><button class="btn primary" id="eImp">엑셀 불러오기</button><button class="btn" id="eSet">설정 열기</button></div></section>`;
+  <div class="row"><button class="btn primary" id="eImp">엑셀 불러오기</button><button class="btn" id="eSet">과목 설정 열기</button></div></section>`;
 }
-function bindEmpty() { $('#eImp').onclick = () => openImporter(); $('#eSet').onclick = () => { UI.tab = 'settings'; renderApp(); }; }
+function bindEmpty() { $('#eImp').onclick = () => openImporter(); $('#eSet').onclick = () => { UI.tab = 'subject'; renderApp(); }; }
 
 /* ---------- 교사용 추가 그래프 ---------- */
 function chartTerms(sid) {
   const ts = termsSorted().filter(t => t.roster.some(e => e.sid === sid));
-  if (ts.length < 2) return `<div class="note">지금은 이번 학기 기록만 있습니다. 다음 학기를 [설정 → 학기]에서 추가하고 같은 학생을 불러오면 학기별 변화가 이어서 그려집니다.</div>`;
+  if (ts.length < 2) return `<div class="note">지금은 이번 학기 기록만 있습니다. [과목 추가]로 다음 학기·학년도 과목을 만들고 같은 학생을 등록하면 학기별 변화가 이어서 그려집니다.</div>`;
   const rows = ts.map(t => { const R = computeTerm(t); const r = R[sid]; const all = Object.values(R).filter(x => x.examsOk && x.perfOk); return { label: `${t.year}-${t.sem}`, me: r && r.examsOk && r.perfOk ? r.total : null, avg: all.length ? all.reduce((a, b) => a + b.total, 0) / all.length : null, perf: r && r.perfOk ? r.perfSum / r.perfMax * 100 : null }; });
   return lineSVG(rows.map(x => x.label), [
     { name: '학기 평균', color: '#A9B0C8', dash: '7 7', values: rows.map(x => x.avg), r: 3.5 },
@@ -423,7 +426,7 @@ function renderImportHub() {
   $('#main').innerHTML = pageHead('성적 입력', subSeg('inSub', [['grid', '성적표'], ['import', '불러오기 · 나이스 자료']])) + `<div style="display:flex;flex-direction:column;gap:16px">
     <section class="clay lrow" id="d1"><div class="lt"><span class="lh">수행평가 엑셀</span><p class="note">반·번호·이름과 항목 점수를 열 제목으로 찾아 넣습니다. 명단에 없는 학생은 새로 추가됩니다. 파일을 여기에 끌어다 놓아도 됩니다.</p></div><label class="btn primary">파일 고르기<input type="file" id="i1" accept=".xlsx,.csv,.txt,.tsv" hidden></label><button class="btn" id="i1p">표 붙여넣기</button></section>
     <section class="clay lrow" id="d2"><div class="lt"><span class="lh">나이스 정기고사 점수</span><p class="note">나이스 <b>[정기시험조회/통계 → 정기시험조회 → 교과목별일람표조회-전체학급]</b>에서 내려받은 엑셀을 그대로 넣으세요. 고사(중간·기말)와 만점을 자동으로 읽습니다. 끌어다 놓기 가능.</p></div><label class="btn primary">일람표 파일 고르기<input type="file" id="i2" accept=".xlsx,.csv" hidden></label></section>
-    <section class="clay lrow" id="d4"><div class="lt"><span class="lh">나이스 수행평가 점수</span><p class="note">나이스에 등록된 수행평가 <b>영역 점수</b>를 넣습니다. 나이스에서 내려받은 <b>수행평가 일괄등록 양식</b>(과목·반·번호·성명·영역 열)이나 반×번호 일람표 엑셀을 그대로 넣으세요. 영역 제목이 [설정]의 나이스 영역명과 같으면 자동으로 연결됩니다. 세부 항목 점수가 없는 학생은 이 영역 점수로 계산합니다. 끌어다 놓기 가능.</p></div><label class="btn primary">파일 고르기<input type="file" id="i6" accept=".xlsx,.csv" hidden></label></section>
+    <section class="clay lrow" id="d4"><div class="lt"><span class="lh">나이스 수행평가 점수</span><p class="note">나이스에 등록된 수행평가 <b>영역 점수</b>를 넣습니다. 나이스에서 내려받은 <b>수행평가 일괄등록 양식</b>(과목·반·번호·성명·영역 열)이나 반×번호 일람표 엑셀을 그대로 넣으세요. 영역 제목이 [과목 설정]의 나이스 영역명과 같으면 자동으로 연결됩니다. 세부 항목 점수가 없는 학생은 이 영역 점수로 계산합니다. 끌어다 놓기 가능.</p></div><label class="btn primary">파일 고르기<input type="file" id="i6" accept=".xlsx,.csv" hidden></label></section>
     <section class="clay lrow" id="d5"><div class="lt"><span class="lh">태블릿 수정 내용</span><p class="note">모바일·태블릿 화면에서 고친 점수 파일(.sge)입니다. 항목별로 확인한 뒤 반영합니다. 끌어다 놓기 가능.</p></div><label class="btn">파일 고르기<input type="file" id="i7" accept=".sge" hidden></label></section>
     <section class="clay lrow" id="d3"><div class="lt"><span class="lh">학생 명단</span><p class="note">반·번호·이름만 있는 명단 파일이나 표를 불러옵니다. 한 명씩 넣으려면 [학생 추가].</p></div><label class="btn">파일 고르기<input type="file" id="i4" accept=".xlsx,.csv,.txt,.tsv" hidden></label><button class="btn" id="i4p">표 붙여넣기</button><button class="btn" id="i5">학생 추가</button></section></div>`;
   bindSeg();
@@ -459,11 +462,8 @@ function updateComputed() {
 function ensureStudent(t, cls, no, name) {
   let e = t.roster.find(x => x.cls === cls && x.no === no);
   if (e) return { e, created: false };
-  const used = new Set(t.roster.map(x => x.sid));
-  const cands = Object.values(DB.students).filter(s => s.name === name && !used.has(s.sid));
-  let sid;
-  if (cands.length === 1) sid = cands[0].sid;
-  else { sid = uid('s'); DB.students[sid] = { sid, name, memos: [] }; }
+  let sid = findStudentSid(t, cls, no, name);
+  if (!sid) { sid = uid('s'); DB.students[sid] = { sid, name, memos: [] }; }
   e = { sid, cls, no }; t.roster.push(e); return { e, created: true };
 }
 function editStudent(sid) {
@@ -517,7 +517,7 @@ function neisExamDialog(info) {
     <div class="clay panel" style="margin-top:14px;box-shadow:none;background:var(--bg)">
       <p style="margin:0 0 6px">명단과 맞는 학생 <b>${inRoster.length}</b>명 (점수 ${inRoster.length - status.length}명${status.length ? `, 상태 표시 ${status.length}명` : ''})</p>
       ${notRosterCls.length ? `<p class="note" style="margin:0 0 6px">명단에 없는 반은 건너뜁니다: ${notRosterCls.join(', ')}반</p>` : ''}
-      ${info.max && guessMax != null && info.max !== +guessMax ? `<p class="warn" style="margin:0 0 6px">파일 만점(${fmt(info.max)})과 설정 만점이 다릅니다. [설정]에서 확인하세요.</p>` : ''}
+      ${info.max && guessMax != null && info.max !== +guessMax ? `<p class="warn" style="margin:0 0 6px">파일 만점(${fmt(info.max)})과 설정 만점이 다릅니다. [과목 설정]에서 확인하세요.</p>` : ''}
       ${status.length ? `<p class="note" style="margin:0">${status.map(c => `${c.cls}반 ${c.no}번 ${esc(c.v)}`).join(' · ')}<br>전출·자퇴는 건너뛰고, 인정결 등은 그대로 적어 두며 합계는 '미확정'으로 남습니다(인정점은 나이스 처리 후 다시 불러오세요).</p>` : ''}
     </div>
     <div class="row" style="justify-content:flex-end;margin-top:14px"><button class="btn" data-close>취소</button><button class="btn primary" id="ne-go">불러오기</button></div>`, (m, close) => {
@@ -828,12 +828,12 @@ function renderCheck() {
   const val = (k) => k.startsWith('ex.') ? sh.exams && sh[k] !== false : !!sh[k];
   const optHtml = `<div class="showopt">${groups.map(g => `<div class="grp"><label><input type="checkbox" data-show="${g[0][0]}" ${val(g[0][0]) ? 'checked' : ''}>${esc(g[0][1])}</label>${g[1] && val(g[0][0]) ? `<label class="child"><input type="checkbox" data-show="${g[1][0]}" ${val(g[1][0]) ? 'checked' : ''}>${esc(g[1][1])}</label>` : ''}</div>`).join('')}</div>`;
   const e = ensureSel();
-  $('#main').innerHTML = pageHead('학생 확인', '<div class="row"><button class="btn big" id="mobK">모바일·태블릿으로 보내기</button><button class="btn peach big" id="startK">확인 모드 시작</button></div>', '고른 항목만 담은 화면을 전체 화면으로 띄워 학생에게 보여 줍니다. ← → 로 다음 학생, Space로 화면 가리기.')
+  $('#main').innerHTML = pageHead('학생 확인', '<div class="row"><button class="btn big" id="mobK">모바일로 보내기</button><button class="btn peach big" id="startK">확인 모드 시작</button></div>', '고른 항목만 담은 화면을 전체 화면으로 띄워 학생에게 보여 줍니다. ← → 로 다음 학생, Space로 화면 가리기.')
     + `<section class="clay panel"><h3>보여 줄 항목</h3>${optHtml}
       <div class="form-grid" style="grid-template-columns:1fr;margin-top:16px"><label>안내 문구 (화면 맨 아래)<input id="notice" value="${esc(cfg.student.notice || '')}"></label></div></section>
     <section class="clay panel"><div class="row between"><h3 style="margin:0">미리보기 <small>확인 모드에서 이렇게 보여요</small></h3>${e ? `<div class="row"><select id="pvSel">${rosterSorted(t).map(x => `<option value="${x.sid}" ${x.sid === e.sid ? 'selected' : ''}>${hakbun(cfg, x)} ${esc(sname(x.sid))}</option>`).join('')}</select><button class="btn" id="startHere">이 학생부터 시작</button></div>` : ''}</div>
       <div class="preview-box" id="pv" style="margin-top:14px"></div></section>
-    <section class="clay panel" id="mobP"><div class="row between"><h3 style="margin:0">모바일·태블릿 <small>보낸 자료와 돌아온 수정 내용</small></h3><label class="btn">태블릿 수정 내용 불러오기<input type="file" id="sgeIn" accept=".sge" hidden></label></div>
+    <section class="clay panel" id="mobP"><div class="row between"><h3 style="margin:0">모바일 <small>보낸 자료와 돌아온 수정 내용</small></h3><label class="btn">태블릿 수정 내용 불러오기<input type="file" id="sgeIn" accept=".sge" hidden></label></div>
       <p class="note">태블릿에서 [수정 내용 보내기]로 만든 파일(.sge)을 이 칸에 끌어다 놓으면, 반영할 항목을 하나씩 확인한 뒤 성적에 넣습니다.</p>
       <h4 class="cl-h">보낸 자료</h4>${mobSendsHTML()}<h4 class="cl-h">반영한 수정</h4>${editLogHTML()}</section>`;
   const paint = () => { const ee = T().roster.find(x => x.sid === UI.sid); if (!ee) { $('#pv').innerHTML = '<div class="note">학생이 없습니다.</div>'; return; } const R = computeTerm(t); $('#pv').innerHTML = renderDash(studentView(t, R[ee.sid], sname(ee.sid), { R }), { cls: 'student' }); };
@@ -970,37 +970,9 @@ function inp(path, type = 'text', attrs = '') { const root = path.startsWith('S.
 const ordBtns = (path, i, n) => `<span class="ord"><button type="button" data-mv="${path}|${i}|-1" ${i === 0 ? 'disabled' : ''} aria-label="위로">▲</button><button type="button" data-mv="${path}|${i}|1" ${i === n - 1 ? 'disabled' : ''} aria-label="아래로">▼</button></span>`;
 function renderSettings() {
   const t = T(), cfg = t.config;
-  const ratioSum = (+cfg.perfRatio || 0) + cfg.exams.reduce((a, x) => a + (+x.ratio || 0), 0);
-  const perfMax = cfg.areas.reduce((a, x) => a + (+x.max || 0), 0);
-  $('#main').innerHTML = pageHead('설정') + `
-  <div class="clay panel"><h3>학기</h3>
-    <table class="mini"><tr><th>학기</th><th>학생</th><th></th></tr>${termsSorted().map(x => `<tr><td>${x.id === t.id ? '<b>' : ''}${esc(termLabel(x))}${x.id === t.id ? '</b> (현재)' : ''}</td><td>${x.roster.length}명</td><td>${x.id !== t.id ? `<button class="btn small" data-sel="${x.id}">열기</button>` : ''} ${DB.terms.length > 1 ? `<button class="btn small danger" data-tdel="${x.id}">삭제</button>` : ''}</td></tr>`).join('')}</table>
-    <div class="row" style="margin-top:8px"><button class="btn" id="tNew">새 학기 추가</button><span class="note">새 학기는 현재 설정(영역·비율·분할점수)을 복사해 만들고, 필요하면 명단도 복사합니다. 학생 메모는 학기와 상관없이 이어집니다.</span></div></div>
-  <div class="clay panel"><h3>기본 정보</h3><div class="form-grid">
-    <label>학년도${inp('T.year', 'number')}</label><label>학기${inp('T.sem', 'number')}</label><label>과목명${inp('T.config.subject')}</label><label>나이스 과목 표기 (일괄등록 파일)${inp('T.config.subjectNeis')}</label><label>학년 (학번 첫 자리)${inp('T.config.grade', 'number')}</label><label>학교 이름 (화면 표시)${inp('S.school')}</label></div></div>
-  <div class="clay panel"><h3>학기말 반영 비율 <small class="${ratioSum === 100 ? 'ok' : 'bad'}">합계 ${fmt(ratioSum)}%${ratioSum === 100 ? '' : ' — 100%가 되어야 합니다'}</small></h3>
-    <table class="mini"><tr><th>순서</th><th>구분</th><th>만점</th><th>반영 %</th><th></th></tr>
-    <tr><td></td><td><b>수행평가 전체</b></td><td>${fmt(perfMax)} <small class="muted">(영역 합)</small></td><td>${inp('T.config.perfRatio', 'number', 'data-r')}</td><td></td></tr>
-    ${cfg.exams.map((ex, i) => `<tr><td>${ordBtns('exams', i, cfg.exams.length)}</td><td>${inp(`T.config.exams.${i}.name`)}</td><td>${inp(`T.config.exams.${i}.max`, 'number')}</td><td>${inp(`T.config.exams.${i}.ratio`, 'number', 'data-r')}</td><td><button class="btn small danger" data-exdel="${i}">삭제</button></td></tr>`).join('')}</table>
-    <button class="btn small" id="exAdd" style="margin-top:6px">정기고사 추가</button>
-    <div class="note">환산 = 수행평가 합계 ÷ ${fmt(perfMax)} × ${fmt(cfg.perfRatio)} + Σ(시험 점수 ÷ 만점 × 반영 %)</div></div>
-  <div class="clay panel"><h3>수행평가 영역</h3>${cfg.areas.map((a, i) => areaEditor(a, i)).join('')}<button class="btn" id="arAdd">영역 추가</button>
-    <div class="note" style="margin-top:6px">• 척도형: 항목 합계를 위에서부터 조건에 맞는 첫 척도로 바꿔 점수를 줍니다 (엑셀 IF 수식과 같음).<br>• 감점형: 기본 점수에서 기호별 점수를 더합니다. 기호는 “○:0, ●:-1, X:-2”처럼 적습니다. 지금 엑셀 수식은 <b>보고서만</b> 감점하고 발표는 감점하지 않아서 발표 기호 점수를 0으로 두었습니다.<br>• 합산형: 항목 점수를 더합니다(만점 환산 선택). • 직접 입력형: 영역 점수를 바로 입력합니다.</div></div>
-  <div class="clay panel"><h3>성취도 분할점수 (A~E)<small>중간·기말은 교육청 성취도 비율 보고용, 학기말 환산은 실제 성취도</small></h3>
-    <table class="mini"><tr><th>기준</th><th>A 이상</th><th>B 이상</th><th>C 이상</th><th>D 이상</th></tr>
-    <tr><td><b>학기말 환산</b></td>${['A', 'B', 'C', 'D'].map(g => `<td>${inp(`T.config.cutoffs.${g}`, 'number', 'step="0.1"')}</td>`).join('')}</tr>
-    ${cfg.exams.map(x => `<tr><td><b>${esc(x.name)}</b></td>${['A', 'B', 'C', 'D'].map(g => `<td>${inp(`T.config.cutoffsExam.${x.key}.${g}`, 'number', 'step="0.1"')}</td>`).join('')}</tr>`).join('')}</table>
-    <div class="note">D 미만은 E. 시험별 분할점수는 그 시험의 원점수 기준입니다.</div>
-    <div class="row" style="margin-top:12px"><label>${inp('T.config.minLevel.on', 'check', 'data-r')} 최소성취수준 보장 과목 (공통과목 등)</label>${cfg.minLevel.on ? `<label class="note">미도달 기준: 학업성취율 ${inp('T.config.minLevel.pct', 'number', 'style="width:70px"')} % 미만</label>` : ''}</div></div>
-  <div class="clay panel"><h3>석차등급 (5등급) 누적 비율</h3><div class="form-grid">${[0, 1, 2, 3].map(i => `<label>${i + 1}등급 (누적 % 이하)${inp(`T.config.rankCuts.${i}`, 'number')}</label>`).join('')}</div>
-    <div class="note">동점자는 중간석차(석차 + (동점자 수 − 1) ÷ 2)의 백분율로 등급을 매깁니다. 대상은 이 학기 명단 중 모든 점수가 입력된 학생입니다. 다른 선생님 반 학생도 함께 수강하면 그 반 점수까지 넣어야 등급이 정확합니다.</div></div>
-  <div class="clay panel"><h3>반올림</h3><div class="form-grid">
-    <label>환산 합계 표시 자릿수<select data-b="T.config.round.decimals" data-t="num">${[0, 1, 2].map(d => `<option value="${d}" ${cfg.round.decimals === d ? 'selected' : ''}>소수 ${d}자리</option>`).join('')}</select></label>
-    <label>성취도 판정 기준<select data-b="T.config.round.gradeBasis" data-t="str">${basisOpts(cfg.round.gradeBasis)}</select></label>
-    <label>석차 기준<select data-b="T.config.round.rankBasis" data-t="str">${basisOpts(cfg.round.rankBasis)}</select></label></div>
-    <div class="note">학교 학업성적관리규정에 맞춰 고르세요. 기본값은 학기말 합계를 소수 첫째 자리에서 반올림한 원점수 기준입니다.</div></div>
+  $('#main').innerHTML = pageHead('설정', '', '과목별 영역·반영 비율·분할점수·대상 학생은 [과목 설정]에서 고칩니다.') + `
   <div class="clay panel" id="aiPanel"><h3>세특 AI</h3>${aiPanel(cfg)}</div>
-  <div class="clay panel" id="mobSet"><h3>모바일·태블릿</h3>${mobSettingsHTML()}</div>
+  <div class="clay panel" id="mobSet"><h3>모바일 (태블릿·휴대폰으로 보내기)</h3>${mobSettingsHTML()}</div>
   <div class="clay panel" id="secPanel"><h3>보안 — 교사 비밀번호 ${KEY ? '<small class="ok">설정됨 · 자료 암호화 중</small>' : '<small class="bad">없음</small>'}</h3>
     <div class="row"><input type="password" id="pw1" placeholder="새 비밀번호 (8자 이상)" autocomplete="new-password"><span id="pwStr" class="pwstr"></span><input type="password" id="pw2" placeholder="한 번 더" autocomplete="new-password"><button class="btn primary" id="pwSet">${KEY ? '비밀번호 바꾸기' : '비밀번호 정하기'}</button>${KEY ? '<button class="btn danger" id="pwOff">암호화 해제</button>' : ''}</div>
     <div class="note">${KEY ? '성적·메모가 비밀번호로 암호화되어 저장되고, 프로그램을 열 때마다 비밀번호를 묻습니다.' : API ? '비밀번호가 없어도 성적 파일은 <b>이 컴퓨터의 Windows 계정으로 잠가</b> 저장합니다. 파일만 복사해 다른 컴퓨터나 다른 계정에서 열면 읽을 수 없습니다. 같은 계정으로 로그인한 사람까지 막으려면 비밀번호를 정하세요.' : '비밀번호를 정하면 이 브라우저에 저장되는 성적·메모가 암호화됩니다.'} 비밀번호를 잊으면 복구할 수 없으니 백업 파일을 꼭 받아 두세요.</div></div>
@@ -1026,7 +998,7 @@ function areaEditor(a, i) {
     <label>산출 방식 설명 (적으면 [세부 영역] 팝업에 함께 표시)<textarea data-b="${P}.method" data-t="str" rows="2" placeholder="예) 단원평가 3회 합계를 척도로 바꿔 점수를 줍니다. 척도표는 자동으로 함께 표시됩니다.">${esc(a.method || '')}</textarea></label></div>${body}
     <div class="row between" style="margin-top:8px"><span class="note">영역 순서 ${ordBtns('areas', i, T().config.areas.length)}</span><button class="btn small danger" data-ardel="${i}">영역 삭제</button></div></div>`;
 }
-function bindSettings() {
+function bindConfig() {
   const t = T(), cfg = t.config, m = $('#main');
   m.addEventListener('change', (e) => {
     const el = e.target; const p = el.dataset.b;
@@ -1044,7 +1016,7 @@ function bindSettings() {
     const two = (s) => s.split('.').map(Number);
     if (d.mv) { const [path, i, dir] = d.mv.split('|'); const arr = getPath(cfg, path); const a = +i, b2 = a + +dir; if (b2 < 0 || b2 >= arr.length) return; [arr[a], arr[b2]] = [arr[b2], arr[a]]; save(); renderApp(); return; }
     if (d.sel) { DB.currentTermId = d.sel; save(); renderApp(); }
-    else if (d.tdel) { const x = DB.terms.find(y => y.id === d.tdel); if (confirm(`${termLabel(x)} 학기와 그 점수를 모두 삭제할까요?`) && prompt('확인을 위해 "삭제"라고 입력하세요') === '삭제') { DB.terms = DB.terms.filter(y => y.id !== d.tdel); save(); renderApp(); } }
+    else if (d.tdel) { const x = DB.terms.find(y => y.id === d.tdel); if (confirm(`${termLabel(x)} 과목과 그 점수를 모두 삭제할까요?`) && prompt('확인을 위해 "삭제"라고 입력하세요') === '삭제') { DB.terms = DB.terms.filter(y => y.id !== d.tdel); if (DB.currentTermId === d.tdel) DB.currentTermId = termsSorted().pop().id; save(); renderApp(); } }
     else if (d.exdel) { if (confirm('이 정기고사를 삭제할까요? 입력된 점수도 계산에서 빠집니다.')) { cfg.exams.splice(+d.exdel, 1); save(); renderApp(); } }
     else if (d.ardel) { if (confirm('이 영역을 삭제할까요?')) { cfg.areas.splice(+d.ardel, 1); save(); renderApp(); } }
     else if (d.itadd) { const a = cfg.areas[+d.itadd]; a.items.push(a.type === 'deduct' ? { key: uid('i'), name: '새 항목', marks: { '○': 0, '●': -1, 'X': -2 } } : { key: uid('i'), name: '새 항목', max: 10, order: a.items.length + 1 }); save(); renderApp(); }
@@ -1052,7 +1024,12 @@ function bindSettings() {
     else if (d.bdadd) { const a = cfg.areas[+d.bdadd]; a.bands.splice(a.bands.length - 1, 0, { label: '?', op: '>', v: 0, points: 0 }); save(); renderApp(); }
     else if (d.bddel) { const [i, j] = two(d.bddel); cfg.areas[i].bands.splice(j, 1); save(); renderApp(); }
   });
-  $$('[data-ai]').forEach(b => b.onclick = () => { DB.settings.aiMode = b.dataset.ai; save(); $('#aiPanel').innerHTML = '<h3>세특 AI</h3>' + aiPanel(cfg); bindAi(); });
+  if ($('#exAdd')) $('#exAdd').onclick = () => { const k = uid('e'); cfg.exams.push({ key: k, name: '새 시험', max: 100, ratio: 0 }); cfg.cutoffsExam[k] = Object.assign({}, cfg.cutoffs); save(); renderApp(); };
+  if ($('#arAdd')) $('#arAdd').onclick = () => { cfg.areas.push({ id: uid('a'), name: '새 영역', neisName: '새 영역', max: 10, type: 'direct', order: 80, desc: '', items: [] }); save(); renderApp(); };
+}
+function bindSettings() {
+  const t = T(), cfg = t.config;
+  bindConfig();
   const bindAi = () => {
     $$('[data-ai]').forEach(b => b.onclick = () => { DB.settings.aiMode = b.dataset.ai; save(); $('#aiPanel').innerHTML = '<h3>세특 AI</h3>' + aiPanel(cfg); bindAi(); });
     if ($('#subHow')) $('#subHow').onclick = subHowTo;
@@ -1060,16 +1037,6 @@ function bindSettings() {
     if ($('#subChk')) $('#subChk').onclick = async () => { $('#subMsg').textContent = '확인 중…'; try { const r = await (await api('/api/claude/check')).json(); $('#subMsg').innerHTML = r.ok ? `<span class="ok">연결됨 · ${esc(r.version)}</span>` : `<span class="bad">${esc(r.error)}</span> — [준비 방법]을 확인하세요`; } catch (e) { $('#subMsg').textContent = '확인 실패'; } };
   };
   bindAi();
-  $('#exAdd').onclick = () => { const k = uid('e'); cfg.exams.push({ key: k, name: '새 시험', max: 100, ratio: 0 }); cfg.cutoffsExam[k] = Object.assign({}, cfg.cutoffs); save(); renderApp(); };
-  $('#arAdd').onclick = () => { cfg.areas.push({ id: uid('a'), name: '새 영역', neisName: '새 영역', max: 10, type: 'direct', order: 80, desc: '', items: [] }); save(); renderApp(); };
-  $('#tNew').onclick = () => {
-    modal(`<h2>새 학기 추가</h2><div class="form-grid"><label>학년도<input type="number" id="ny" value="${t.sem === 2 ? t.year + 1 : t.year}"></label><label>학기<input type="number" id="ns" value="${t.sem === 2 ? 1 : 2}"></label><label>과목명<input id="nsub" value="${esc(cfg.subject)}"></label></div>
-      <label style="display:block;margin-top:10px"><input type="checkbox" id="ncopy"> 현재 학기 명단(반·번호) 복사 — 같은 학생들이 다음 학기에도 같은 반일 때</label>
-      <div class="note">학년이 올라가 반이 바뀌면 명단은 복사하지 말고 새로 불러오세요. 같은 이름의 학생은 자동으로 이전 기록과 연결됩니다.</div>
-      <div class="row" style="justify-content:flex-end;margin-top:12px"><button class="btn" data-close>취소</button><button class="btn primary" id="nok">만들기</button></div>`, (mm, close) => {
-      $('#nok', mm).onclick = () => { const c = clone(cfg); c.subject = $('#nsub', mm).value.trim() || c.subject; const nt = newTerm(+$('#ny', mm).value, +$('#ns', mm).value, c); if ($('#ncopy', mm).checked) nt.roster = clone(t.roster); nt.seteuk = {}; DB.terms.push(nt); DB.currentTermId = nt.id; save(); close(); renderApp(); };
-    });
-  };
   bindMobSettings($('#mobSet'));
   $('#pw1').oninput = (ev) => { const v = ev.target.value, el = $('#pwStr'); if (!v) { el.textContent = ''; el.className = 'pwstr'; return; } const sc = pwScore(v); el.textContent = ['아주 약함', '약함', '보통', '강함', '아주 강함'][sc]; el.className = 'pwstr s' + sc; };
   $('#pwSet').onclick = async () => {

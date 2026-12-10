@@ -204,3 +204,13 @@ ol.guide{margin:6px 0 10px;padding-left:22px;font-size:13.5px;line-height:1.75}o
 tr.conf td{background:#FFF1E6}
 .pwstr{font-size:13px;font-weight:700;min-width:64px}.pwstr.s0,.pwstr.s1{color:var(--bad)}.pwstr.s2{color:var(--warn)}.pwstr.s3,.pwstr.s4{color:var(--ok)}
 .cl-h span{font-size:13px;font-weight:500}
+
+/* 과목 설정 */
+.termrow{display:flex;gap:6px;align-items:center;margin:0 4px 10px}.termrow select{flex:1;min-width:0;margin:0}
+.roster-in{display:grid;grid-template-columns:minmax(260px,1fr) 1fr;gap:16px;align-items:start}.roster-in textarea{width:100%;font-size:14px;line-height:1.6}
+.rtable{max-height:60vh;overflow:auto}
+table.rankref td,table.rankref th{text-align:center;min-width:70px}
+.c-head .ttl .btn{margin-left:10px;vertical-align:middle;font-size:12px;padding:4px 12px}
+table.othersub td{text-align:center;vertical-align:middle}table.othersub td:first-child{text-align:left}table.othersub tr.cur td{background:#EEF2FF;font-weight:700}
+.xs{font-size:11px;color:var(--muted)}
+.termrow select{font-size:13px;padding-right:22px}

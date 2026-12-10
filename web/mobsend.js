@@ -35,7 +35,7 @@ function openMobileSend() {
   const t = T(), ms = mobSet(), cls = classesOf(t);
   if (!cls.length) { toast('학생 명단이 없습니다'); return; }
   const provs = API ? ['g', 'o', 'f'] : ['f'];
-  modal(`<h2>모바일·태블릿으로 보내기</h2>
+  modal(`<h2>모바일로 보내기</h2>
     <p class="note">성적을 암호화한 뒤 보냅니다. 열쇠는 QR(또는 비밀번호)에만 있어서, 클라우드에 올라간 파일만으로는 열 수 없습니다.</p>
     <h3>반</h3>${clsChecks('msC', cls)}
     <h3>보관 기한 <small>지나면 클라우드 파일과 태블릿 저장분이 지워집니다</small></h3>
@@ -50,7 +50,7 @@ function openMobileSend() {
       const st = CLOUD && CLOUD[p];
       $('#msInfo', m).innerHTML = p === 'f' ? '암호화된 파일(.sgm)을 내보내기 폴더에 저장합니다. USB·메신저 등으로 태블릿에 옮긴 뒤 모바일 페이지에서 [파일로 열기].'
         : st && st.connected ? `<span class="ok">● 연결됨</span> ${esc(st.user || '')} — 올린 뒤 QR을 보여 드립니다.${p === 'o' ? ' 원드라이브 QR은 1시간 안에 찍어야 합니다(지나면 [QR 다시 보기]).' : ''}`
-          : `<span class="bad">● 연결 안 됨</span> — [설정 → 모바일·태블릿]에서 먼저 연결해 주세요.`;
+          : `<span class="bad">● 연결 안 됨</span> — [설정 → 모바일]에서 먼저 연결해 주세요.`;
       $('#msPw', m).style.display = p === 'f' ? '' : 'none';
     };
     cloudStatus().then(info); info();
@@ -59,8 +59,9 @@ function openMobileSend() {
     $('#msGo', m).onclick = async () => {
       const classes = $$('#msC input:checked', m).map(x => +x.value); if (!classes.length) { toast('반을 하나 이상 고르세요'); return; }
       if (p !== 'f' && !(CLOUD && CLOUD[p] && CLOUD[p].connected)) { toast('클라우드를 먼저 연결해 주세요'); return; }
-      if (p === 'g' && !ms.g.apiKey) { toast('[설정 → 모바일·태블릿]에 구글 API 키를 넣어 주세요'); return; }
+      if (p === 'g' && !ms.g.apiKey) { toast('[설정 → 모바일]에 구글 API 키를 넣어 주세요'); return; }
       const pw = $('#msPw1', m).value; if (p === 'f' && pw.length < 6) { toast('파일 비밀번호를 6자 이상 정하세요'); return; }
+      if (!(await mobWarn())) return;
       const btn = $('#msGo', m); btn.disabled = true; btn.textContent = '만드는 중…';
       try {
         ms.provider = p; ms.days = days;

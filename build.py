@@ -18,6 +18,7 @@ html = f'''<!DOCTYPE html>
 <script id="src-qr">{r('qr.js')}</script>
 <script>{r('app.js')}</script>
 <script>{r('mobsend.js')}</script>
+<script>{r('subject.js')}</script>
 </body></html>'''
 (ROOT / 'launcher' / 'app.html').write_text(html, encoding='utf-8')
 print('launcher/app.html', len(html))

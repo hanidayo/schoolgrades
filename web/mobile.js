@@ -30,7 +30,7 @@ function home(msg) {
   root().innerHTML = `<div class="mwrap"><div class="clay lock">
     <div class="logo"><img src="${ICON}" alt="" width="56" height="56"><div><h1 class="h">성적 확인 · 모바일</h1><div class="note">선생님 성적 확인 프로그램의 보기 화면</div></div></div>
     ${msg ? `<div class="banner">${esc(msg)}</div>` : ''}
-    <p class="note" style="margin-top:14px">교무실 프로그램의 <b>[학생 확인 → 모바일·태블릿으로 보내기]</b>에서 만든 <b>QR</b>을 이 기기 카메라로 찍으면 바로 열립니다. 파일로 받았다면 아래에서 고르세요.</p>
+    <p class="note" style="margin-top:14px">교무실 프로그램의 <b>[학생 확인 → 모바일로 보내기]</b>에서 만든 <b>QR</b>을 이 기기 카메라로 찍으면 바로 열립니다. 파일로 받았다면 아래에서 고르세요.</p>
     <label class="btn primary big" style="display:block;text-align:center;margin-top:10px">파일로 열기<input type="file" id="pick" accept=".sgm,.json,application/octet-stream" hidden></label>
     <p class="note" style="margin-top:14px">성적은 이 기기 안에만 암호화되어 저장되고, 정해진 기한이 지나면 자동으로 지워집니다. 아이패드는 <b>공유 → 홈 화면에 추가</b>로 앱처럼 쓰는 것을 권합니다.</p></div></div>`;
   $('#pick').onchange = async (e) => { const f = e.target.files[0]; if (!f) return; try { const box = JSON.parse(await f.text()); await openBox(box, null); } catch (err) { toast('파일을 읽지 못했습니다: ' + err.message, 4000); } };
@@ -185,7 +185,8 @@ function menu() {
   const bg = document.createElement('div'); bg.className = 'pop-bg';
   bg.innerHTML = `<div class="clay pop"><h2 class="h">메뉴</h2>
     <p class="note">${esc(S.title || '')}<br>받은 시각 ${new Date(S.created || Date.now()).toLocaleString('ko-KR')} · <b>${leftText(S.exp)}</b></p>
-    <button class="btn primary big" id="mSend" style="width:100%">수정 내용 보내기 (${EDITS.length}건${unsent > 0 ? `, 새로 ${unsent}건` : ''})</button>
+    <button class="btn primary big" id="mSend" style="width:100%">수정 내용 파일로 보내기 (${EDITS.length}건${unsent > 0 ? `, 새로 ${unsent}건` : ''})</button>
+    <p class="note" style="margin:8px 2px 0">암호화된 수정 파일(.sge)이 만들어지고 공유 메뉴가 열립니다. <b>카카오톡 나에게 · 에어드롭 · 파일에 저장(드라이브)</b> 등으로 PC에 옮긴 뒤, 프로그램의 [학생 확인]에 끌어다 놓으세요. 파일 안의 점수는 이 자료를 보낸 PC에서만 열립니다.</p>
     <div class="elist">${EDITS.map((x, i) => `<div class="erow"><span><b>${esc(x.hb)} ${esc(x.name)}</b> · ${esc(x.label)}<br><small>${esc(String(x.ov === '' ? '빈칸' : x.ov))} → <b>${esc(String(x.nv === '' ? '빈칸' : x.nv))}</b>${x.memo ? ` · ${esc(x.memo)}` : ''}</small></span><button class="btn small" data-undo="${i}">되돌리기</button></div>`).join('') || '<p class="note">수정한 내용이 없습니다.</p>'}</div>
     <div class="row" style="margin-top:14px"><button class="btn" id="mLock">지금 잠그기</button><button class="btn danger" id="mWipe">이 기기에서 지우기</button><div class="spacer"></div><button class="btn" id="mClose">닫기</button></div></div>`;
   document.body.appendChild(bg);
