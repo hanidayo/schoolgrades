@@ -242,7 +242,7 @@ function renderView() {
     if (k.startsWith('a:')) { const a = r.areas.find(x => x.id === k.slice(2)); return a ? a.score : null; }
     if (k.startsWith('ex:')) { const x = r.exams.find(e => e.key === k.slice(3)); return x ? x.raw : null; }
   };
-  let list = Object.values(R).filter(r => (UI.vCls === 'all' || r.cls === +UI.vCls) && (!UI.vQ || r.hb.includes(UI.vQ) || sname(r.sid).includes(UI.vQ)));
+  let list = Object.values(R).filter(r => (UI.vCls === 'all' || r.cls === +UI.vCls));
   const k = UI.vSort, dir = UI.vDir, desc = ['perf', 'total'].includes(k) || k.startsWith('a:') || k.startsWith('ex:');
   list.sort((p, q) => { const a = val(p, k), b = val(q, k); if (a == null && b == null) return +p.hb - +q.hb; if (a == null) return 1; if (b == null) return -1;
     const c = typeof a === 'string' ? a.localeCompare(b, 'ko') : a - b; return (desc ? -c : c) * dir || +p.hb - +q.hb; });
@@ -280,7 +280,7 @@ function renderView() {
       <div class="seg dent">${[['all', '전체'], ...cls.map(c => [String(c), c + '반'])].map(([v, n]) => `<button data-vc="${v}" class="${String(UI.vCls) === v ? 'on' : ''}">${n}</button>`).join('')}</div>`, `${list.length}명 · 제목을 누르면 정렬, 다시 누르면 반대로 · 위 [등급 기준]에서 학기말·시험별 등급을 고를 수 있음 · 이름을 누르면 학생별 조회`)
     + cutsHtml
     + `<div class="clay stwrap"><table class="stbl"><thead><tr>${cols.map(([c, n]) => `<th data-sort="${c}" class="${k === c ? 'on' : ''}"><span class="thl">${n}</span>${arrow(c)}</th>`).join('')}</tr></thead>
-      <tbody>${list.map(r => `<tr>${cols.map(([c]) => `<td class="${c === 'name' ? 'nm' : ''}">${cell(r, c)}</td>`).join('')}</tr>`).join('')}</tbody>
+      <tbody>${list.map(r => `<tr data-q="${esc(r.hb + ' ' + sname(r.sid))}">${cols.map(([c]) => `<td class="${c === 'name' ? 'nm' : ''}">${cell(r, c)}</td>`).join('')}</tr>`).join('')}</tbody>
       <tfoot>${(clsR ? [[`${UI.vCls}반 평균`, clsR], ['전체 평균', allR]] : [['전체 평균', allR]]).map(([lb, arr]) => `<tr>${cols.map(([c], i) => `<td>${i === 0 ? '' : i === 1 ? lb : ['hb', 'name', 'abs', 'rank', 'rel'].includes(c) ? '' : avg(c, arr)}</td>`).join('')}</tr>`).join('')}</tfoot></table></div>`;
   $$('[data-sort]').forEach(th => th.onclick = (ev) => {
     const c = th.dataset.sort;
@@ -290,7 +290,10 @@ function renderView() {
   $$('[data-den]').forEach(b => b.onclick = () => { DB.settings.denMode = b.dataset.den; save(); renderView(); });
   $$('[data-vc]').forEach(b => b.onclick = () => { UI.vCls = b.dataset.vc; renderView(); });
   $$('[data-go]').forEach(b => b.onclick = () => { UI.sid = b.dataset.go; UI.tab = 'counsel'; renderApp(); });
-  const q = $('#vq'); q.oninput = () => { UI.vQ = q.value.trim(); const pos = q.selectionStart; renderView(); const nq = $('#vq'); nq.focus(); nq.setSelectionRange(pos, pos); };
+  const q = $('#vq');
+  // 한글 입력(조합) 중에 화면을 다시 그리면 자모가 깨지므로, 입력칸은 그대로 두고 표의 줄만 숨긴다
+  const applyQ = () => { const v = UI.vQ || ''; $$('.stbl tbody tr').forEach(tr => { tr.style.display = !v || tr.dataset.q.includes(v) ? '' : 'none'; }); };
+  q.oninput = () => { UI.vQ = q.value.trim(); applyQ(); }; applyQ();
 }
 /* ======================= 학생별 조회 (상담 대시보드) ======================= */
 function counselExtra(t, R, sid, live) {
