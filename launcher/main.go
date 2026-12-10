@@ -21,7 +21,7 @@ import (
 //go:embed app.html
 var appHTML []byte
 
-const Version = "1.5"
+const Version = "1.6"
 const Repo = "hanidayo/schoolgrades"
 
 var (
@@ -273,14 +273,14 @@ func main() {
 		json.NewEncoder(w).Encode(map[string]any{"version": Version, "repo": Repo, "dpapi": dpapiAvailable})
 	}))
 	mux.HandleFunc("/api/update/check", guard(func(w http.ResponseWriter, r *http.Request) {
-		json.NewEncoder(w).Encode(checkUpdate())
+		json.NewEncoder(w).Encode(checkUpdate(r.URL.Query().Get("force") == "1"))
 	}))
 	mux.HandleFunc("/api/update/apply", guard(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != "POST" {
 			http.Error(w, "POST", 405)
 			return
 		}
-		info := checkUpdate()
+		info := checkUpdate(true)
 		if !info.Newer || info.URL == "" {
 			http.Error(w, "새 버전이 없습니다", 400)
 			return

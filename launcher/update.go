@@ -2,6 +2,8 @@ package main
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -59,31 +61,53 @@ func newer(a, b string) bool { // a > b
 	return false
 }
 
-func checkUpdate() *UpdateInfo {
+// GitHub API(캐시 없음)를 먼저 쓰고, 막히면 raw 주소로
+func ghGet(path string, timeout time.Duration) (*http.Response, error) {
+	c := http.Client{Timeout: timeout}
+	try := func(u string, api bool) (*http.Response, error) {
+		req, _ := http.NewRequest("GET", u, nil)
+		req.Header.Set("User-Agent", "schoolgrades/"+Version)
+		req.Header.Set("Cache-Control", "no-cache")
+		if api {
+			req.Header.Set("Accept", "application/vnd.github.raw")
+		}
+		res, err := c.Do(req)
+		if err != nil {
+			return nil, err
+		}
+		if res.StatusCode != 200 {
+			res.Body.Close()
+			return nil, fmt.Errorf("%d", res.StatusCode)
+		}
+		return res, nil
+	}
+	res, err := try("https://api.github.com/repos/"+Repo+"/contents/"+path+"?ref=main&t="+strconv.FormatInt(time.Now().UnixNano(), 10), true)
+	if err == nil {
+		return res, nil
+	}
+	return try("https://raw.githubusercontent.com/"+Repo+"/main/"+path+"?t="+strconv.FormatInt(time.Now().Unix(), 10), false)
+}
+
+var updSHA string
+
+func checkUpdate(force bool) *UpdateInfo {
 	updMu.Lock()
 	defer updMu.Unlock()
-	if updCache != nil && time.Since(updCached) < 10*time.Minute {
+	if !force && updCache != nil && updCache.Error == "" && time.Since(updCached) < 10*time.Minute {
 		return updCache
 	}
 	info := &UpdateInfo{Current: Version, Page: "https://github.com/" + Repo}
-	c := http.Client{Timeout: 8 * time.Second}
-	req, _ := http.NewRequest("GET", "https://raw.githubusercontent.com/"+Repo+"/main/release/latest.json?t="+strconv.FormatInt(time.Now().Unix(), 10), nil)
-	req.Header.Set("User-Agent", "schoolgrades/"+Version)
-	req.Header.Set("Cache-Control", "no-cache")
-	res, err := c.Do(req)
+	res, err := ghGet("release/latest.json", 10*time.Second)
 	if err != nil {
-		info.Error = "업데이트 서버에 연결하지 못했습니다"
+		info.Error = "업데이트 서버에 연결하지 못했습니다 (" + err.Error() + ")"
 		return info
 	}
 	defer res.Body.Close()
-	if res.StatusCode != 200 {
-		info.Error = fmt.Sprintf("업데이트 확인 실패 (%d)", res.StatusCode)
-		return info
-	}
 	var rel struct {
 		Version string `json:"version"`
 		Notes   string `json:"notes"`
 		Exe     string `json:"exe"`
+		SHA256  string `json:"sha256"`
 		Page    string `json:"page"`
 	}
 	if err := json.NewDecoder(res.Body).Decode(&rel); err != nil {
@@ -93,9 +117,8 @@ func checkUpdate() *UpdateInfo {
 	info.Latest = "v" + strings.TrimPrefix(rel.Version, "v")
 	info.Notes = rel.Notes
 	info.Newer = newer(rel.Version, Version)
-	if strings.HasPrefix(rel.Exe, "https://raw.githubusercontent.com/"+Repo+"/") || strings.HasPrefix(rel.Exe, "https://github.com/"+Repo+"/") {
-		info.URL = rel.Exe
-	}
+	info.URL = "release/schoolgrades.exe"
+	updSHA = strings.ToLower(rel.SHA256)
 	if rel.Page != "" {
 		info.Page = rel.Page
 	}
@@ -103,37 +126,51 @@ func checkUpdate() *UpdateInfo {
 	return info
 }
 
-func applyUpdate(url string) error {
+func applyUpdate(path string) error {
 	exe, err := os.Executable()
 	if err != nil {
 		return err
 	}
 	exe, _ = filepath.EvalSymlinks(exe)
-	c := http.Client{Timeout: 5 * time.Minute}
-	res, err := c.Get(url)
-	if err != nil {
-		return err
-	}
-	defer res.Body.Close()
-	if res.StatusCode != 200 {
-		return fmt.Errorf("내려받기 실패 (%d)", res.StatusCode)
-	}
 	tmp := exe + ".new"
-	f, err := os.Create(tmp)
-	if err != nil {
-		return errors.New("프로그램 폴더에 쓸 수 없습니다: " + err.Error())
+	var lastErr error
+	for i := 0; i < 2; i++ {
+		res, err := ghGet(path, 5*time.Minute)
+		if err != nil {
+			lastErr = fmt.Errorf("내려받기 실패 (%v)", err)
+			continue
+		}
+		f, err := os.Create(tmp)
+		if err != nil {
+			res.Body.Close()
+			return errors.New("프로그램 폴더에 쓸 수 없습니다. 바탕화면이나 문서 폴더로 성적확인 폴더를 옮긴 뒤 다시 시도하세요: " + err.Error())
+		}
+		h := sha256.New()
+		n, err := io.Copy(io.MultiWriter(f, h), res.Body)
+		res.Body.Close()
+		f.Close()
+		if err != nil || n < 1<<20 {
+			os.Remove(tmp)
+			lastErr = errors.New("내려받은 파일이 올바르지 않습니다")
+			continue
+		}
+		if updSHA != "" && hex.EncodeToString(h.Sum(nil)) != updSHA {
+			os.Remove(tmp)
+			lastErr = errors.New("새 버전 파일이 아직 준비 중입니다. 5분쯤 뒤 다시 시도하세요")
+			time.Sleep(2 * time.Second)
+			continue
+		}
+		lastErr = nil
+		break
 	}
-	n, err := io.Copy(f, res.Body)
-	f.Close()
-	if err != nil || n < 1<<20 {
-		os.Remove(tmp)
-		return errors.New("내려받은 파일이 올바르지 않습니다")
+	if lastErr != nil {
+		return lastErr
 	}
 	old := exe + ".old"
 	os.Remove(old)
 	if err := os.Rename(exe, old); err != nil {
 		os.Remove(tmp)
-		return err
+		return errors.New("실행 파일을 바꾸지 못했습니다 (백신 프로그램이 막았을 수 있습니다): " + err.Error())
 	}
 	if err := os.Rename(tmp, exe); err != nil {
 		os.Rename(old, exe)

@@ -1,6 +1,6 @@
 /* ===== 교사용 앱 ===== */
 const LS = 'scorecheck.v1';
-const APP_VERSION = '1.5', APP_REPO = 'hanidayo/schoolgrades', APP_AUTHOR = 'hanidayo';
+const APP_VERSION = '1.6', APP_REPO = 'hanidayo/schoolgrades', APP_AUTHOR = 'hanidayo';
 let UPDATE = null;
 const API = (() => { try { return location.protocol.startsWith('http') ? new URLSearchParams(location.search).get('t') : null; } catch (e) { return null; } })();
 let DB = null, KEY = null, SALT = null;
@@ -43,7 +43,7 @@ function openURL(u) { if (API) api('/api/openurl?u=' + encodeURIComponent(u)).ca
 async function checkUpdate(manual) {
   if (!API) return;
   try {
-    const u = await (await api('/api/update/check')).json(); UPDATE = u;
+    const u = await (await api('/api/update/check' + (manual ? '?force=1' : ''))).json(); UPDATE = u;
     if (u.newer) { if (DB) renderApp(); if (manual) showUpdate(); }
     else if (manual) toast(u.error ? u.error : `최신 버전(v${APP_VERSION})을 쓰고 있어요`);
   } catch (e) { if (manual) toast('업데이트를 확인하지 못했습니다'); }

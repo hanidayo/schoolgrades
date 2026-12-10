@@ -1,6 +1,7 @@
 {
-  "version": "1.5",
-  "notes": "- [설치 창 열기]·[로그인 창 열기] 버튼: 세특 AI 구독 준비에서 PowerShell 설치와 Claude 로그인을 버튼으로 시작\n- 붙여 넣어야 하는 명령·주소 옆에 복사 단추\n- 등록 안내의 사이트 주소를 누르면 기본 브라우저로 열림\n- 사이드바의 ＋ 단추를 없애고 과목 추가는 풀다운 메뉴에만",
+  "version": "1.6",
+  "notes": "- 업데이트 확인·내려받기 안정화: 새 버전이 올라온 직후에도 바로 받아지고, 받은 파일을 검사해 이전 버전이 잘못 설치되지 않게 함\n- ↻(업데이트 확인) 단추는 항상 새로 확인\n- 업데이트 실패 시 이유(폴더 쓰기 권한·백신 등)를 알려 줌\n\nv1.5\n- [설치 창 열기]·[로그인 창 열기] 버튼으로 Claude Code 설치·로그인\n- 명령·주소 옆 복사 단추, 등록 안내 주소를 기본 브라우저로 열기\n- 과목 추가는 사이드바 과목 목록에서만",
   "exe": "https://raw.githubusercontent.com/hanidayo/schoolgrades/main/release/schoolgrades.exe",
+  "sha256": "de7592a0e80aa62f876342a8c391acc66517f804d3db071535a08498cb1d3dbb",
   "page": "https://github.com/hanidayo/schoolgrades"
 }
