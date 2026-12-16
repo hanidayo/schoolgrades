@@ -74,7 +74,7 @@ function renderDash(v, opt = {}) {
   if (v.chart) {
     const ser = [{ key: 'me', name: v.name || '학생', color: '#6C8CFF', tc: '#2F45B0', bold: true }];
     if (v.chart.avg) ser.push({ key: 'cls', name: v.chart.clsName, color: '#B9C2DE' }, { key: 'all', name: '전체 평균', color: '#DCD2FF' });
-    out += card('c-chart', `<h2 class="h">성적 그래프 <small>정기고사는 원점수, 학기말은 환산 합계 (100점 기준)</small></h2>${barSVG(v.chart.groups, ser, opt.fit ? { w: 380, h: 290, gap: 5 } : {})}`);
+    out += card('c-chart', `<h2 class="h">성적 그래프 <small>정기고사는 원점수, 학기말은 환산 합계 (100점 기준)</small></h2>${opt.fit ? (FIT_CHART = [v.chart.groups, ser], '<div class="chartbox">' + fitChartSVG() + '</div>') : barSVG(v.chart.groups, ser)}`);
   }
   if (opt.extra) out += opt.extra;
   const notes = [];
@@ -103,29 +103,33 @@ document.addEventListener('click', (e) => {
 });
 
 /* 학생 확인 화면: 화면(태블릿·모니터)에 꽉 차게 키우기 */
+let FIT_CHART = null;
+const isLand = () => window.innerWidth >= window.innerHeight * 1.05;
+// 그래프는 아래 줄에 꽉 차게: 가로 화면은 납작하게, 세로 화면은 조금 높게
+function fitChartSVG() { return FIT_CHART ? barSVG(FIT_CHART[0], FIT_CHART[1], isLand() ? { w: 1000, h: 250, gap: 6 } : { w: 760, h: 280, gap: 6 }) : ''; }
 function fitDash(root, o = {}) {
   root = root || document.querySelector('.show'); if (!root) return;
   const d = root.querySelector('.dash.student'); if (!d) return;
   d.style.zoom = 1;
   if (window.innerWidth < 600) { d.classList.remove('land'); d.classList.remove('fit'); d.style.width = ''; d.style.maxWidth = ''; return; } // 휴대폰은 세로로 쌓아 보기
   d.classList.add('fit');
-  const land = window.innerWidth >= window.innerHeight * 1.05;
+  const land = isLand();
+  const cb = d.querySelector('.chartbox'); if (cb && FIT_CHART) cb.innerHTML = fitChartSVG();
   const cs = getComputedStyle(root);
   const availW = root.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
   d.style.marginLeft = 'auto'; d.style.marginRight = 'auto'; d.style.maxWidth = 'none';
-  // 배치 후보 중 가장 크게 보이는 것을 고른다 (내용이 적으면 좁게 쌓아서 더 키움)
-  const cands = land ? [['land', 900], ['land', 800], ['port', 680], ['stack', 560]] : [['port', 640], ['port', 580], ['stack', 520], ['stack', 440]];
+  d.classList.remove('land'); d.classList.remove('stack');
+  // 배치는 하나: 수행·정기는 한 줄에 나란히, 그래프는 아래 줄에 꽉 차게. 폭만 바꿔 가며 가장 크게 보이는 것을 고른다
+  const cands = land ? [1000, 900, 800, 720] : [680, 640, 580, 520];
   let best = null;
-  for (const [mode, W] of (o.widthOnly ? cands.slice(0, 1) : cands)) {
-    d.classList.toggle('land', mode === 'land'); d.classList.toggle('stack', mode === 'stack');
+  for (const W of (o.widthOnly ? cands.slice(0, 1) : cands)) {
     d.style.width = W + 'px';
     const top = d.getBoundingClientRect().top - root.getBoundingClientRect().top + root.scrollTop;
     const availH = root.clientHeight - top - Math.max(12, parseFloat(cs.paddingBottom) / 2);
     const H = d.scrollHeight || 1;
     const z = o.widthOnly ? availW / W : Math.min(availW / W, availH / H);
-    if (!best || z > best.z + 0.02) best = { mode, W, z };
+    if (!best || z > best.z + 0.02) best = { W, z };
   }
-  d.classList.toggle('land', best.mode === 'land'); d.classList.toggle('stack', best.mode === 'stack');
   d.style.width = best.W + 'px';
   const z = Math.max(0.6, Math.min(2.4, best.z));
   d.style.zoom = z;
