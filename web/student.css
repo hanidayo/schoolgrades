@@ -111,3 +111,14 @@ body{margin:0;font-family:"Noto Sans KR","Malgun Gothic","맑은 고딕","Apple 
 .dash.fit .arow[style] .pt{color:#1F38B8}
 .arow .an{flex-wrap:wrap;row-gap:6px}
 .arow .an .nmx,.dash.fit .arow .an .nmx{white-space:normal;word-break:keep-all;overflow:visible;text-overflow:clip}
+
+/* 수행평가 제목 옆 [세부 영역], 전체 세부 영역 팝업 */
+.card h2.ph{display:flex;align-items:center;gap:12px}
+.card h2.ph .btn{font-family:"Noto Sans KR",sans-serif;font-size:13px}
+.dash.fit .card h2.ph .btn{font-size:14px;padding:7px 14px}
+.pop.wide{max-width:780px}
+.pop .psec{margin-top:18px;padding-top:14px;border-top:1.5px solid #DDE2F0}
+.pop .psec:first-of-type{margin-top:6px;border-top:0;padding-top:0}
+.pop .psec>h3{font-size:20px;margin:0 0 8px;display:flex;align-items:baseline;gap:10px}
+.pop .psec>h3 small{font-family:"Noto Sans KR",sans-serif;font-size:14px;color:var(--acc);font-weight:700}
+.pop .psec h3:not(:first-child){font-size:15px;margin:14px 0 6px}

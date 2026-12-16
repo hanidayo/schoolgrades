@@ -48,8 +48,8 @@ function renderDash(v, opt = {}) {
   if (v.showTotal && v.total != null) badges.push(`<div class="dent ring"><small>학기말 환산 합계</small><b>${v.complete ? fmt(v.totalR, v.decimals) : '미확정'}</b>${v.rank ? `<small>석차 ${v.rank}${v.ties > 1 ? `(동점 ${v.ties})` : ''} / ${v.N}</small>` : ''}</div>`);
   out += card('c-head', `<div class="who"><div class="ttl">${esc(v.title)}${opt.headBtn || ''}</div><div class="hb">${esc(v.hb)}${v.status ? ` <span class="stag ${v.excluded ? 'ex' : ''}">${esc(v.status)}${v.excluded ? ' · 산출 제외' : ''}</span>` : ''}</div><div class="nm h">${esc(v.name)}</div></div><div class="badges">${badges.join('')}</div>`);
   if (v.areas) {
+    const pops = [];
     const areas = v.areas.map(a => {
-      let pop = '';
       if (a.detail) {
         const d = a.detail;
         const rows = d.items.map(it => `<tr><td>${esc(it.name)}</td><td class="num">${it.value == null ? dash : it.mark ? `<b class="mk">${esc(it.value)}</b>` : `<b>${fmt(it.value)}</b>`}</td><td class="num muted">${it.max ? fmt(it.max) : ''}</td></tr>`).join('')
@@ -61,11 +61,12 @@ function renderDash(v, opt = {}) {
           if (a.method.bands) body += `<table class="ptbl"><thead><tr><th>척도</th><th>합계 조건</th><th>점수</th></tr></thead><tbody>${a.method.bands.map(b => `<tr class="${b.hit ? 'hit' : ''}"><td><b>${esc(b.label)}</b></td><td style="text-align:right">${esc(b.cond)}</td><td class="num">${fmt(b.points)}점</td></tr>`).join('')}</tbody></table>`;
           if (a.method.rules) body += `<table class="ptbl"><thead><tr><th>항목</th><th>기호별 점수</th></tr></thead><tbody>${a.method.rules.map(r => `<tr><td><b>${esc(r.name)}</b></td><td style="text-align:right">${esc(r.marks)}</td></tr>`).join('')}</tbody></table>`;
         }
-        pop = `<button type="button" class="btn small" data-pop>세부 영역</button><template><h2 class="h">${esc(a.name)}</h2>${body}</template>`;
+        pops.push(`<section class="psec"><h3 class="h">${esc(a.name)} <small>${a.score == null ? '–' : fmt(a.score)} / ${fmt(a.max)}</small></h3>${body}</section>`);
       }
-      return `<div class="arow"><span class="an"><span class="nmx">${esc(a.name)}</span>${pop}</span><span class="sc"><b class="pt h">${a.score == null ? '–' : fmt(a.score)}</b><span class="mx"> / ${fmt(a.max)}</span></span></div>${a.incomplete ? '<div class="warn-s">일부 항목이 아직 입력되지 않았습니다.</div>' : ''}`;
+      return `<div class="arow"><span class="an"><span class="nmx">${esc(a.name)}</span></span><span class="sc"><b class="pt h">${a.score == null ? '–' : fmt(a.score)}</b><span class="mx"> / ${fmt(a.max)}</span></span></div>${a.incomplete ? '<div class="warn-s">일부 항목이 아직 입력되지 않았습니다.</div>' : ''}`;
     }).join('');
-    out += card('c-perf', `<h2 class="h">수행평가</h2><div class="alist">${areas}<div class="arow" style="background:#DCE3FF"><span class="an">수행평가 합계</span><span class="muted sm rf">반영 ${fmt(v.perfRatio)}% → ${fmt(v.perfConv)}</span><span class="sc"><b class="pt h">${fmt(v.perfSum)}</b><span class="mx"> / ${fmt(v.perfMax)}</span></span></div></div>`);
+    const popBtn = pops.length ? `<button type="button" class="btn small" data-pop>세부 영역</button><template data-wide="1"><h2 class="h">수행평가 세부 영역</h2>${pops.join('')}</template>` : '';
+    out += card('c-perf', `<h2 class="h ph">수행평가 ${popBtn}</h2><div class="alist">${areas}<div class="arow" style="background:#DCE3FF"><span class="an">수행평가 합계</span><span class="muted sm rf">반영 ${fmt(v.perfRatio)}% → ${fmt(v.perfConv)}</span><span class="sc"><b class="pt h">${fmt(v.perfSum)}</b><span class="mx"> / ${fmt(v.perfMax)}</span></span></div></div>`);
   }
   if (v.exams && v.exams.length) {
     out += card('c-exam', `<h2 class="h">정기고사</h2>${v.exams.map((x, i) => `<div class="bar-row"><div class="br-h"><b>${esc(x.name)}${x.absent ? ` <span class="stag">결시 · ${esc(x.absent)}</span>` : ''}</b><span class="sc">${x.raw == null ? dash : `<b class="h big">${fmt(x.raw)}</b><span class="mx"> / ${fmt(x.max)}</span>`}</span></div><div class="dent bar"><div style="width:${x.raw == null ? 0 : Math.max(2, x.raw / x.max * 100)}%;background:${['#8FA6FF', '#7DD8B8', '#FFC86B', '#D6C8FF'][i % 4]}"></div></div><div class="muted sm">반영 ${fmt(x.ratio)}% → 환산 ${x.conv == null ? '–' : fmt(x.conv)}</div></div>`).join('')}`);
@@ -91,13 +92,14 @@ document.addEventListener('click', (e) => {
   const bg = document.createElement('div'); bg.className = 'pop-bg';
   bg.innerHTML = '<div class="clay pop"></div>';
   const box = bg.firstChild; box.appendChild(tpl.content.cloneNode(true));
-  const fd = b.closest('.dash.fit'); if (fd) { const z = parseFloat(fd.style.zoom) || 1; if (z > 1) box.style.zoom = Math.min(z, 1.5); }
+  if (tpl.dataset.wide) box.classList.add('wide');
+  const fd = b.closest('.dash.fit'); if (fd) { const z = Math.min(1.6, Math.max(1, parseFloat(fd.style.zoom) || 1)); if (z > 1) { box.style.zoom = z; box.style.maxHeight = `calc(90vh / ${z})`; box.style.maxWidth = `min(${tpl.dataset.wide ? 780 : 560}px, calc(94vw / ${z}))`; } }
   const close = document.createElement('button'); close.className = 'btn primary'; close.textContent = '닫기'; close.style.marginTop = '16px'; box.appendChild(close);
   const done = () => { bg.remove(); document.removeEventListener('keydown', onKey, true); };
   const onKey = (ev) => { if (ev.key === 'Escape') { ev.stopPropagation(); done(); } };
   close.onclick = done; bg.addEventListener('mousedown', ev => { if (ev.target === bg) done(); });
   document.addEventListener('keydown', onKey, true);
-  document.body.appendChild(bg); close.focus();
+  document.body.appendChild(bg); close.focus({ preventScroll: true }); box.scrollTop = 0;
 });
 
 /* 학생 확인 화면: 화면(태블릿·모니터)에 꽉 차게 키우기 */
