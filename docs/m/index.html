@@ -100,6 +100,27 @@ body{margin:0;font-family:"Noto Sans KR","Malgun Gothic","맑은 고딕","Apple 
 .dash.fit .arow .rf{display:none}
 .dash.fit .arow .pt{font-size:26px}
 .dash.fit:not(.land) .card.c-perf,.dash.fit:not(.land) .card.c-exam{grid-column:span 6}.dash.fit:not(.land):not(:has(.c-exam)) .card.c-perf,.dash.fit:not(.land):not(:has(.c-perf)) .card.c-exam{grid-column:1/-1}.dash.fit .c-head .nm{font-size:46px}.dash.fit .blob{width:120px;height:128px}.dash.fit .blob b{font-size:58px}.dash.fit .ring{width:140px;height:140px}
+
+/* 학생 확인: 이름 옆 [세부 영역], 받은 점수 강조 */
+.arow .an{display:flex;align-items:center;gap:10px;min-width:0}
+.arow .an .nmx{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.arow .an .btn{flex:none}
+.sc{white-space:nowrap}.sc .mx{color:var(--muted);font-size:.95em}
+.dash.fit.stack .card.c-perf,.dash.fit.stack .card.c-exam,.dash.fit.stack .card.c-chart{grid-column:1/-1}
+.dash.fit .card h2{font-size:26px}
+.dash.fit .arow{padding:12px 16px;gap:10px}
+.dash.fit .arow .an{font-size:19px;white-space:normal;overflow:visible}
+.dash.fit .arow .btn.small{padding:5px 10px;font-size:12.5px}
+.dash.fit .arow .pt{font-size:44px;color:#3550D8;line-height:1}
+.dash.fit .sc .mx{font-size:16px}
+.dash.fit .br-h{font-size:19px;margin-bottom:10px;align-items:center}
+.dash.fit .br-h .big{font-size:44px;color:#3550D8;line-height:1}
+.dash.fit .bar{height:20px}
+.dash.fit .bar-row .sm{font-size:14px;margin-top:6px}
+.dash.fit .bar-row{margin-bottom:20px}
+.dash.fit .arow[style] .pt{color:#1F38B8}
+.arow .an{flex-wrap:wrap;row-gap:6px}
+.arow .an .nmx,.dash.fit .arow .an .nmx{white-space:normal;word-break:keep-all;overflow:visible;text-overflow:clip}
 </style><style>html,body{background:var(--bg);min-height:100%;-webkit-text-size-adjust:100%;touch-action:manipulation}
 body{padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
 .spacer{flex:1}.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
@@ -450,12 +471,12 @@ function renderDash(v, opt = {}) {
         }
         pop = `<button type="button" class="btn small" data-pop>세부 영역</button><template><h2 class="h">${esc(a.name)}</h2>${body}</template>`;
       }
-      return `<div class="arow"><span class="an">${esc(a.name)}</span>${pop}<span><b class="pt h">${a.score == null ? '–' : fmt(a.score)}</b> / ${fmt(a.max)}</span></div>${a.incomplete ? '<div class="warn-s">일부 항목이 아직 입력되지 않았습니다.</div>' : ''}`;
+      return `<div class="arow"><span class="an"><span class="nmx">${esc(a.name)}</span>${pop}</span><span class="sc"><b class="pt h">${a.score == null ? '–' : fmt(a.score)}</b><span class="mx"> / ${fmt(a.max)}</span></span></div>${a.incomplete ? '<div class="warn-s">일부 항목이 아직 입력되지 않았습니다.</div>' : ''}`;
     }).join('');
-    out += card('c-perf', `<h2 class="h">수행평가</h2><div class="alist">${areas}<div class="arow" style="background:#DCE3FF"><span class="an">수행평가 합계</span><span class="muted sm rf">반영 ${fmt(v.perfRatio)}% → ${fmt(v.perfConv)}</span><span><b class="pt h">${fmt(v.perfSum)}</b> / ${fmt(v.perfMax)}</span></div></div>`);
+    out += card('c-perf', `<h2 class="h">수행평가</h2><div class="alist">${areas}<div class="arow" style="background:#DCE3FF"><span class="an">수행평가 합계</span><span class="muted sm rf">반영 ${fmt(v.perfRatio)}% → ${fmt(v.perfConv)}</span><span class="sc"><b class="pt h">${fmt(v.perfSum)}</b><span class="mx"> / ${fmt(v.perfMax)}</span></span></div></div>`);
   }
   if (v.exams && v.exams.length) {
-    out += card('c-exam', `<h2 class="h">정기고사</h2>${v.exams.map((x, i) => `<div class="bar-row"><div class="br-h"><b>${esc(x.name)}${x.absent ? ` <span class="stag">결시 · ${esc(x.absent)}</span>` : ''}</b><span>${x.raw == null ? dash : `<b class="h big">${fmt(x.raw)}</b> / ${fmt(x.max)}`}</span></div><div class="dent bar"><div style="width:${x.raw == null ? 0 : Math.max(2, x.raw / x.max * 100)}%;background:${['#8FA6FF', '#7DD8B8', '#FFC86B', '#D6C8FF'][i % 4]}"></div></div><div class="muted sm">반영 ${fmt(x.ratio)}% → 환산 ${x.conv == null ? '–' : fmt(x.conv)}</div></div>`).join('')}`);
+    out += card('c-exam', `<h2 class="h">정기고사</h2>${v.exams.map((x, i) => `<div class="bar-row"><div class="br-h"><b>${esc(x.name)}${x.absent ? ` <span class="stag">결시 · ${esc(x.absent)}</span>` : ''}</b><span class="sc">${x.raw == null ? dash : `<b class="h big">${fmt(x.raw)}</b><span class="mx"> / ${fmt(x.max)}</span>`}</span></div><div class="dent bar"><div style="width:${x.raw == null ? 0 : Math.max(2, x.raw / x.max * 100)}%;background:${['#8FA6FF', '#7DD8B8', '#FFC86B', '#D6C8FF'][i % 4]}"></div></div><div class="muted sm">반영 ${fmt(x.ratio)}% → 환산 ${x.conv == null ? '–' : fmt(x.conv)}</div></div>`).join('')}`);
   }
   if (v.chart) {
     const ser = [{ key: 'me', name: v.name || '학생', color: '#6C8CFF', tc: '#2F45B0', bold: true }];
@@ -495,16 +516,24 @@ function fitDash(root, o = {}) {
   if (window.innerWidth < 600) { d.classList.remove('land'); d.classList.remove('fit'); d.style.width = ''; d.style.maxWidth = ''; return; } // 휴대폰은 세로로 쌓아 보기
   d.classList.add('fit');
   const land = window.innerWidth >= window.innerHeight * 1.05;
-  d.classList.toggle('land', land);
-  const W = land ? 900 : 640;
-  d.style.width = W + 'px'; d.style.maxWidth = 'none'; d.style.marginLeft = 'auto'; d.style.marginRight = 'auto';
   const cs = getComputedStyle(root);
   const availW = root.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
-  const top = d.getBoundingClientRect().top - root.getBoundingClientRect().top + root.scrollTop;
-  const availH = root.clientHeight - top - Math.max(12, parseFloat(cs.paddingBottom) / 2);
-  const H = d.scrollHeight || 1;
-  let z = o.widthOnly ? availW / W : Math.min(availW / W, availH / H);
-  z = Math.max(0.6, Math.min(2.6, z));
+  d.style.marginLeft = 'auto'; d.style.marginRight = 'auto'; d.style.maxWidth = 'none';
+  // 배치 후보 중 가장 크게 보이는 것을 고른다 (내용이 적으면 좁게 쌓아서 더 키움)
+  const cands = land ? [['land', 900], ['land', 800], ['port', 680], ['stack', 560]] : [['port', 640], ['port', 580], ['stack', 520], ['stack', 440]];
+  let best = null;
+  for (const [mode, W] of (o.widthOnly ? cands.slice(0, 1) : cands)) {
+    d.classList.toggle('land', mode === 'land'); d.classList.toggle('stack', mode === 'stack');
+    d.style.width = W + 'px';
+    const top = d.getBoundingClientRect().top - root.getBoundingClientRect().top + root.scrollTop;
+    const availH = root.clientHeight - top - Math.max(12, parseFloat(cs.paddingBottom) / 2);
+    const H = d.scrollHeight || 1;
+    const z = o.widthOnly ? availW / W : Math.min(availW / W, availH / H);
+    if (!best || z > best.z + 0.02) best = { mode, W, z };
+  }
+  d.classList.toggle('land', best.mode === 'land'); d.classList.toggle('stack', best.mode === 'stack');
+  d.style.width = best.W + 'px';
+  const z = Math.max(0.6, Math.min(2.4, best.z));
   d.style.zoom = z;
 }
 if (!window.__fitHook) { window.__fitHook = true; ['resize', 'orientationchange'].forEach(ev => window.addEventListener(ev, () => { const r = document.querySelector('.show'); if (r && r.querySelector('.dash.student')) setTimeout(() => fitDash(r, { widthOnly: !!r.querySelector('.editbox') }), 120); })); }
