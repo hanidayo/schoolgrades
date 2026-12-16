@@ -824,12 +824,13 @@ function startShow(sid) {
       <span class="dent pos" style="border-radius:999px;padding:8px 14px;font-weight:700;font-size:13.5px">${i + 1} / ${inCls.length}</span>
       <span class="note"><span class="kbd">←</span> <span class="kbd">→</span> 학생 이동 · <span class="kbd">Space</span> 가리기 · <span class="kbd">Esc</span> 끝내기</span>
       <div class="spacer"></div><button class="btn" id="shB">${blind ? '보이기' : '가리기'}</button><button class="btn peach" id="shX">보여주기 끝내기</button></div>
-      ${renderDash(studentView(t, R[e.sid], sname(e.sid), { R }), { cls: 'student' + (blind ? ' blind' : '') })}
+      ${renderDash(studentView(t, R[e.sid], sname(e.sid), { R }), { cls: 'student fit' + (blind ? ' blind' : ''), fit: true })}
       ${blind ? '<div class="show-hide">다음 학생이 오면 Space 또는 [보이기]를 누르세요</div>' : ''}</div>`;
     $('#shC').onchange = (ev) => { UI.sid = rosterSorted(t).find(x => x.cls === +ev.target.value).sid; paint(); };
     $('#shS').onchange = (ev) => { UI.sid = ev.target.value; paint(); };
     $('#shP').onclick = () => go(-1); $('#shN').onclick = () => go(1);
     $('#shB').onclick = () => { blind = !blind; paint(); }; $('#shX').onclick = stop;
+    fitDash(kr.querySelector('.show'));
   };
   const go = (d) => { const e = t.roster.find(x => x.sid === UI.sid); const inCls = rosterSorted(t).filter(x => x.cls === e.cls); const j = inCls.findIndex(x => x.sid === e.sid) + d; if (j < 0 || j >= inCls.length) { toast(d > 0 ? '반의 마지막 학생입니다' : '반의 첫 학생입니다', 1200); return; } UI.sid = inCls[j].sid; paint(); };
   const onKey = (ev) => {

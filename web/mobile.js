@@ -135,7 +135,7 @@ function mainView() {
       <button class="btn ${VIEW.edit ? 'primary' : ''}" id="shE">${VIEW.edit ? '수정 끝' : '수정'}</button>
       <button class="btn" id="shM">메뉴</button></div>
     ${VIEW.edit ? editPanel(e, R[e.sid]) : ''}
-    ${renderDash(studentView(term(), R[e.sid], e.name, { R }), { cls: 'student' + (VIEW.blind ? ' blind' : '') })}
+    ${renderDash(studentView(term(), R[e.sid], e.name, { R }), { cls: 'student fit' + (VIEW.blind ? ' blind' : ''), fit: true })}
     ${VIEW.blind ? '<div class="show-hide">다음 학생이 오면 [보이기]를 누르세요</div>' : ''}</div>`;
   $('#shC').onchange = (ev) => { VIEW.sid = list.find(x => x.cls === +ev.target.value).sid; mainView(); };
   $('#shS').onchange = (ev) => { VIEW.sid = ev.target.value; mainView(); };
@@ -144,6 +144,7 @@ function mainView() {
   $('#shB').onclick = () => { VIEW.blind = !VIEW.blind; mainView(); };
   $('#shE').onclick = () => { VIEW.edit = !VIEW.edit; mainView(); };
   $('#shM').onclick = menu;
+  fitDash($('.show'), { widthOnly: VIEW.edit });
   if (VIEW.edit) bindEdit(e);
   // 좌우 쓸기로 학생 이동
   let sx = null; const sh = $('.show');

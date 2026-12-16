@@ -71,3 +71,22 @@ body{margin:0;font-family:"Noto Sans KR","Malgun Gothic","맑은 고딕","Apple 
 
 .stag{display:inline-block;margin-left:6px;padding:1px 8px;border-radius:999px;background:#FFF1E6;color:#8A3A12;font-size:12px;font-weight:700;vertical-align:middle;white-space:nowrap}
 .stag.ex{background:#FFE0E0;color:#B42323}
+
+/* 학생 확인: 화면에 꽉 차게 (fitDash가 zoom으로 키움) */
+.dash.fit{gap:18px}
+.dash.fit .c-head{padding:18px 26px}
+.dash.fit .card h2{margin-bottom:10px}
+.dash.fit .dnote{font-size:11.5px;line-height:1.5}
+
+.dash.fit.land .card.c-perf,.dash.fit.land .card.c-exam,.dash.fit.land .card.c-chart{grid-column:span 4}
+.dash.fit.land:not(:has(.c-chart)) .card.c-perf,.dash.fit.land:not(:has(.c-chart)) .card.c-exam{grid-column:span 6}
+.dash.fit.land .c-chart h2 small{display:block;margin:4px 0 0}
+.dash.fit:not(.land) .c-chart .chart{max-height:230px}.dash.fit:not(.land) .c-chart h2 small{display:none}
+.dash.fit .card{padding:18px 20px}
+
+.dash.fit .arow{gap:8px;padding:10px 12px}
+.dash.fit .arow .an{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;font-size:15px}
+.dash.fit .arow .btn.small{padding:5px 9px;font-size:12px}
+.dash.fit .arow .rf{display:none}
+.dash.fit .arow .pt{font-size:26px}
+.dash.fit:not(.land) .card.c-perf,.dash.fit:not(.land) .card.c-exam{grid-column:span 6}.dash.fit:not(.land):not(:has(.c-exam)) .card.c-perf,.dash.fit:not(.land):not(:has(.c-perf)) .card.c-exam{grid-column:1/-1}.dash.fit .c-head .nm{font-size:46px}.dash.fit .blob{width:120px;height:128px}.dash.fit .blob b{font-size:58px}.dash.fit .ring{width:140px;height:140px}
