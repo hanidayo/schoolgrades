@@ -30,6 +30,7 @@ function replaceSid(from, to, years) {
     if (years && !years(o.year)) return;
     o.roster.forEach(x => { if (x.sid === from) x.sid = to; });
     if (o.scores[from]) { o.scores[to] = Object.assign({}, o.scores[to] || {}, o.scores[from]); delete o.scores[from]; }
+    if (o.refs && o.refs[from]) { o.refs[to] = [...(o.refs[to] || []), ...o.refs[from]]; delete o.refs[from]; }
     if (o.seteuk && o.seteuk[from]) { if (!o.seteuk[to]) o.seteuk[to] = o.seteuk[from]; delete o.seteuk[from]; }
     (o.editLog || []).forEach(l => { if (l.sid === from) l.sid = to; });
   });
@@ -61,7 +62,7 @@ function addSubject() {
       if (DB.terms.some(x => x.year === year && x.sem === sem && x.config.subject === sub)) { toast('같은 학기에 같은 과목이 이미 있습니다'); return; }
       const src = DB.terms.find(x => x.id === $('#ncfg', m).value);
       const c = src ? clone(src.config) : defaultConfig(); c.subject = sub; c.credit = +$('#ncr', m).value || ''; c.subjectNeis = ''; c.grade = g || c.grade; c.seteukContext = src ? c.seteukContext : '';
-      const nt = newTerm(year, sem, c); nt.seteuk = {}; DB.terms.push(nt); DB.currentTermId = nt.id;
+      const nt = newTerm(year, sem, c); nt.seteuk = {}; nt.refs = {}; DB.terms.push(nt); DB.currentTermId = nt.id;
       UI.tab = 'subject'; UI.subSec = 'roster'; UI.sid = null; UI.cls = null; save(); close(); renderApp();
       toast('대상 학생을 등록하세요', 3000);
     };

@@ -38,7 +38,7 @@ function defaultConfig() {
 }
 function nowTerm() { const d = new Date(), m = d.getMonth() + 1, y = d.getFullYear(); return m <= 2 ? [y - 1, 2] : m >= 8 ? [y, 2] : [y, 1]; }
 function newTerm(year, sem, cfg) {
-  return { id: uid('t'), year, sem, config: cfg || defaultConfig(), roster: [], scores: {}, status: {}, absent: {}, created: Date.now() };
+  return { id: uid('t'), year, sem, config: cfg || defaultConfig(), roster: [], scores: {}, status: {}, absent: {}, refs: {}, created: Date.now() };
 }
 function newDB() {
   const [y, sm] = nowTerm(); const t = newTerm(y, sm);

@@ -93,7 +93,7 @@ function migrate() {
     c.round = Object.assign({}, d.round, { rk2: 0 }, c.round || {}); fixRankBasis(c); c.student = Object.assign({ show: {}, seconds: 60 }, d.student, c.student || {});
     c.student.show = c.student.show || {};
     c.cutoffs = c.cutoffs || d.cutoffs; c.cutoffsExam = c.cutoffsExam || {}; c.exams.forEach(x => { if (!c.cutoffsExam[x.key]) c.cutoffsExam[x.key] = Object.assign({}, c.cutoffs); }); c.minLevel = Object.assign({ on: false, pct: 40 }, c.minLevel || {}); c.achScale = +c.achScale === 3 ? 3 : 5; c.rankCuts = RANK_CUTS_FIXED.slice(); if (c.subjectNeis === '과목(학점)' || c.subjectNeis === c.subject) c.subjectNeis = ''; c.seteukContext = c.seteukContext || '';
-    t.scores = t.scores || {}; t.status = t.status || {}; t.absent = t.absent || {}; t.roster = t.roster || []; t.seteuk = t.seteuk || {};
+    t.scores = t.scores || {}; t.status = t.status || {}; t.absent = t.absent || {}; t.refs = t.refs || {}; t.roster = t.roster || []; t.seteuk = t.seteuk || {};
   });
   if (!DB.terms.find(t => t.id === DB.currentTermId)) DB.currentTermId = DB.terms[0].id;
   Object.values(DB.students).forEach(s => { s.memos = s.memos || []; delete s.code; });
@@ -180,7 +180,7 @@ function renderListCol() {
   const inCls = list.filter(e => e.cls === UI.cls);
   $('#lc').innerHTML = `<div class="search"><input id="q" placeholder="학번·이름 검색  ( / )" autocomplete="off"><div class="sugg" id="sugg" hidden></div></div>
     <div class="seg dent">${cls.map(c => `<button data-c="${c}" class="${c === UI.cls ? 'on' : ''}">${c}반</button>`).join('')}</div>
-    <div class="items">${inCls.map(e => { const r = R[e.sid]; const right = UI.tab === 'memo' ? `<span class="tag">메모 ${DB.students[e.sid].memos.filter(m => m.termId === t.id).length}</span>${t.seteuk[e.sid] ? ' <span class="tag A">초안</span>' : ''}` : (r.abs ? `<span class="tag ${r.abs}">${r.abs}</span>` : (r.any ? '<span class="tag">진행</span>' : '')); return `<button class="it ${e.sid === UI.sid ? 'on' : ''}" data-sid="${e.sid}"><span><span class="hb">${r.hb}</span><b>${esc(sname(e.sid))}</b></span><span>${right}</span></button>`; }).join('')}</div>`;
+    <div class="items">${inCls.map(e => { const r = R[e.sid]; const right = UI.tab === 'memo' ? `<span class="tag">메모 ${DB.students[e.sid].memos.filter(m => m.termId === t.id).length}</span>${refsOf(t, e.sid).length ? ` <span class="tag">자료 ${refsOf(t, e.sid).length}</span>` : ''}${t.seteuk[e.sid] ? ' <span class="tag A">초안</span>' : ''}` : (r.abs ? `<span class="tag ${r.abs}">${r.abs}</span>` : (r.any ? '<span class="tag">진행</span>' : '')); return `<button class="it ${e.sid === UI.sid ? 'on' : ''}" data-sid="${e.sid}"><span><span class="hb">${r.hb}</span><b>${esc(sname(e.sid))}</b></span><span>${right}</span></button>`; }).join('')}</div>`;
   $$('#lc .seg button').forEach(b => b.onclick = () => { UI.cls = +b.dataset.c; UI.sid = list.find(x => x.cls === UI.cls).sid; renderApp(); });
   $$('#lc .it').forEach(el => el.onclick = () => { UI.sid = el.dataset.sid; renderApp(); });
   bindSearch($('#q'), $('#sugg'));
@@ -887,21 +887,29 @@ function renderMemo() {
   const draft = (t.seteuk[sid] || '');
   const memos = [...st.memos].sort((a, b) => b.date.localeCompare(a.date));
   const maxB = DB.settings.seteukBytes || 1500;
-  $('#main').innerHTML = pageHead('메모·세특', `<button class="btn small" id="bulkP">${UI.cls}반 AI 요청문 복사</button>${aiReady() ? `<button class="btn small" id="bulkA">${UI.cls}반 AI 일괄 생성</button>` : ''}`) + `
+  $('#main').innerHTML = pageHead('메모·세특', `<button class="btn small" id="refBulk">과세특 참고자료 일괄 등록</button><button class="btn small" id="bulkP">${UI.cls}반 AI 요청문 복사</button>${aiReady() ? `<button class="btn small" id="bulkA">${UI.cls}반 AI 일괄 생성</button>` : ''}`) + `
     <section class="clay panel"><h3>${r.hb} ${esc(st.name)} — 관찰 메모</h3>
       <div class="row"><input type="date" id="md" value="${today()}"><select id="mc">${MEMO_CATS.map(c => `<option>${c}</option>`).join('')}</select></div>
       <textarea id="mt" rows="3" style="margin-top:6px" placeholder="관찰한 사실을 짧게 적으세요. 예) 모둠 토의에서 자신의 풀이 과정을 근거를 들어 설명함"></textarea>
       <div class="row" style="justify-content:flex-end"><button class="btn primary" id="madd">메모 추가 (Ctrl+Enter)</button></div>
       <div id="mlist">${memos.map(m => `<div class="memo" data-id="${m.id}"><span class="d">${esc(m.date)}${m.termId !== t.id ? '<br><small>다른 학기</small>' : ''}</span><span class="c">${esc(m.cat)}</span><span class="t">${esc(m.text)}</span><button class="btn small" data-ed="${m.id}">수정</button><button class="btn small danger" data-del="${m.id}">삭제</button></div>`).join('') || '<div class="note">메모가 없습니다.</div>'}</div></section>
+    <section class="clay panel"><h3>${r.hb} ${esc(st.name)} — 과세특 참고자료 <small>과제·보고서 등을 요약한 자료 · 이 학기</small></h3>
+      <div id="rlist">${refsOf(t, sid).map(x => `<div class="memo ref" data-id="${x.id}"><span class="c">${esc(x.title || '자료')}</span><span class="t">${esc(x.text)}</span><button class="btn small" data-red="${x.id}">수정</button><button class="btn small danger" data-rdel="${x.id}">삭제</button></div>`).join('') || '<div class="note">참고자료가 없습니다. 위의 [과세특 참고자료 일괄 등록]으로 표나 파일에서 한꺼번에 넣을 수 있습니다.</div>'}</div>
+      <div class="row" style="margin-top:8px"><input id="rt" style="width:160px" placeholder="제목 (예: 탐구 보고서)"><input id="rx" style="flex:1" placeholder="요약 내용을 적고 Enter"><button class="btn" id="radd">추가</button></div></section>
     <section class="clay panel"><h3>과목 세부능력 및 특기사항 초안 <small>${esc(t.config.subject)} · 최대 ${maxB}바이트 (한글 1자 = 3바이트)</small></h3>
-      <div class="row" style="margin-bottom:8px"><button class="btn" id="sBasic">메모로 기본 초안 만들기</button><button class="btn" id="sCopy">AI 요청문 복사 (Claude에 붙여넣기)</button>${aiReady() ? `<button class="btn primary" id="sApi">AI로 바로 작성 <small>(${DB.settings.aiMode === 'sub' ? '구독' : 'API'})</small></button>` : '<button class="btn primary" id="sFree">요청문 복사 후 Claude 열기</button>'}<span id="sMsg" class="note"></span></div>
+      <div class="row" style="margin-bottom:8px"><button class="btn" id="sBasic">메모와 참고자료로 기본 초안 만들기</button><button class="btn" id="sCopy">AI 요청문 복사 (Claude에 붙여넣기)</button>${aiReady() ? `<button class="btn primary" id="sApi">AI로 바로 작성 <small>(${DB.settings.aiMode === 'sub' ? '구독' : 'API'})</small></button>` : '<button class="btn primary" id="sFree">요청문 복사 후 Claude 열기</button>'}<span id="sMsg" class="note"></span></div>
       <textarea id="sDraft" rows="9" placeholder="초안이 여기에 들어갑니다. 직접 고쳐 쓰면 자동 저장됩니다.">${esc(draft)}</textarea>
       <div class="row between"><span class="cnt" id="sCnt"></span><span class="note">요청문에는 학생 이름을 넣지 않고, 점수 대신 수준만 참고용으로 넣습니다.</span></div>
-      <div class="note warn" style="margin-top:8px">개인정보 유출 주의: 메모에 학생을 알아볼 수 있는 정보(이름·학번·연락처·건강·가정 형편 등)를 적지 마세요. AI 요청문에는 메모가 그대로 들어갑니다.</div></section>`;
+      <div class="note warn" style="margin-top:8px">개인정보 유출 주의: 메모에 학생을 알아볼 수 있는 정보(이름·학번·연락처·건강·가정 형편 등)를 적지 마세요. AI 요청문에는 메모와 참고자료가 그대로 들어갑니다.</div></section>`;
   const add = () => { const tx = $('#mt').value.trim(); if (!tx) return; st.memos.push({ id: uid('m'), date: $('#md').value || today(), termId: t.id, cat: $('#mc').value, text: tx }); save(); renderApp(); setTimeout(() => $('#mt').focus(), 0); };
   $('#madd').onclick = add; $('#mt').onkeydown = (e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) add(); };
   $$('[data-del]').forEach(b => b.onclick = () => { if (!confirm('메모를 삭제할까요?')) return; st.memos = st.memos.filter(m => m.id !== b.dataset.del); save(); renderApp(); });
   $$('[data-ed]').forEach(b => b.onclick = () => { const m = st.memos.find(x => x.id === b.dataset.ed); const v = prompt('메모 수정', m.text); if (v != null) { m.text = v.trim(); save(); renderApp(); } });
+  const radd = () => { const tx = $('#rx').value.trim(); if (!tx) return; (t.refs[sid] = t.refs[sid] || []).push({ id: uid('r'), title: $('#rt').value.trim(), text: tx }); save(); renderApp(); setTimeout(() => $('#rx') && $('#rx').focus(), 0); };
+  $('#radd').onclick = radd; $('#rx').onkeydown = (e) => { if (e.key === 'Enter' && !e.isComposing) radd(); };
+  $$('[data-rdel]').forEach(b => b.onclick = () => { if (!confirm('참고자료를 삭제할까요?')) return; t.refs[sid] = refsOf(t, sid).filter(x => x.id !== b.dataset.rdel); save(); renderApp(); });
+  $$('[data-red]').forEach(b => b.onclick = () => { const x = refsOf(t, sid).find(y => y.id === b.dataset.red); const v = prompt(`참고자료 수정 — ${x.title || '자료'}`, x.text); if (v != null && v.trim()) { x.text = v.trim(); save(); renderApp(); } });
+  $('#refBulk').onclick = () => openRefBulk();
   const ta = $('#sDraft');
   const cnt = () => { const by = neisBytes(ta.value); $('#sCnt').textContent = `${ta.value.length}자 · ${by} / ${maxB}바이트`; $('#sCnt').classList.toggle('over', by > maxB); };
   ta.oninput = () => { t.seteuk[sid] = ta.value; save(); cnt(); }; cnt();
@@ -911,11 +919,83 @@ function renderMemo() {
   if ($('#sApi')) $('#sApi').onclick = async () => { $('#sMsg').textContent = '작성 중…'; try { ta.value = await callClaude(seteukPrompt(t, R, sid)); ta.oninput(); $('#sMsg').textContent = '완료 — 사실과 다른 내용이 없는지 꼭 확인하세요.'; } catch (err) { $('#sMsg').textContent = '실패: ' + err.message; } };
   $('#bulkP').onclick = async () => { const p = bulkPrompt(t, R, inCls); await navigator.clipboard.writeText(p); toast(`${UI.cls}반 요청문을 복사했습니다 (번호로 구분)`); };
   if ($('#bulkA')) $('#bulkA').onclick = async () => {
-    if (!confirm(`${UI.cls}반에서 메모가 있고 초안이 없는 학생의 세특을 차례로 만듭니다. 계속할까요?`)) return;
-    const todo = inCls.filter(e => !t.seteuk[e.sid] && DB.students[e.sid].memos.some(m => m.termId === t.id)); let k = 0;
+    if (!confirm(`${UI.cls}반에서 메모나 참고자료가 있고 초안이 없는 학생의 세특을 차례로 만듭니다. 계속할까요?`)) return;
+    const todo = inCls.filter(e => !t.seteuk[e.sid] && hasSeteukSrc(t, e.sid)); let k = 0;
     for (const e of todo) { $('#sMsg').textContent = `생성 중 ${++k}/${todo.length}`; try { t.seteuk[e.sid] = await callClaude(seteukPrompt(t, R, e.sid)); save(); } catch (err) { $('#sMsg').textContent = '중단: ' + err.message; return; } }
     renderApp(); toast('일괄 생성 완료');
   };
+}
+/* ---------- 과세특 참고자료 ---------- */
+function refsOf(t, sid) { return ((t.refs || {})[sid]) || []; }
+function hasSeteukSrc(t, sid) { return DB.students[sid].memos.some(m => m.termId === t.id) || refsOf(t, sid).length > 0; }
+// 표·파일에서 학생별 참고자료를 한꺼번에 등록: 반·번호(또는 학번)·이름 열 + 자료 열(열 제목이 자료 제목)
+function openRefBulk() {
+  const t = T();
+  modal(`<h2>과세특 참고자료 일괄 등록</h2>
+    <p class="note">과제·보고서 등을 학생별로 요약한 표를 불러옵니다. <b>반·번호</b>(또는 <b>학번</b>)와 <b>이름</b> 열, 그리고 요약 내용 열이 있으면 됩니다. 내용 열의 제목(예: 탐구 보고서)이 자료 제목이 되고, 열이 여러 개면 학생마다 여러 자료로 들어갑니다.</p>
+    <label class="dropzone" id="rbdz"><b>파일을 끌어다 놓거나 눌러서 고르세요</b><br><span class="note">xlsx · csv</span><input type="file" id="rbf" accept=".xlsx,.csv,.txt,.tsv" hidden></label>
+    <textarea id="rbt" rows="5" style="margin-top:8px" placeholder="또는 엑셀에서 제목 줄까지 복사해서 붙여넣으세요"></textarea><button class="btn" id="rbtB" style="margin-top:6px">읽기</button>
+    <div id="rbBody"></div>
+    <div class="note warn" style="margin-top:8px">개인정보 유출 주의: 내용에 학생을 알아볼 수 있는 정보(이름·연락처·건강·가정 형편 등)가 없는지 확인하세요. AI 요청문에 그대로 들어갑니다.</div>
+    <div class="row between" style="margin-top:12px"><span class="note" id="rbInfo"></span><div class="row"><button class="btn" data-close>닫기</button><button class="btn primary" id="rbGo" disabled>등록</button></div></div>`, (m, close) => {
+    let plan = null;
+    const load = (sheets) => {
+      const rows = []; let cols = null;
+      for (const sh of sheets) for (const b of findBlocks(sh.rows)) {
+        const h = (sh.rows[b.head] || []).map(x => String(x ?? '').trim()); const n = h.map(normH);
+        const ix = (...ks) => n.findIndex(x => ks.includes(x));
+        const c = { hb: ix('학번'), cls: ix('반'), no: ix('번호'), name: ix('이름', '성명') };
+        if (c.no < 0 && c.hb < 0) continue;
+        const skip = new Set([c.hb, c.cls, c.no, c.name, ix('순', '연번', '번', 'no'), ix('성별')]);
+        const data = h.map((x, i) => i).filter(i => !skip.has(i) && h[i] && !/^(합계|총점|점수|등급|성취도)$/.test(n[i]));
+        if (!cols) cols = data.map(i => h[i]);
+        b.rows.forEach(({ r }) => {
+          let cls, no;
+          const hb = c.hb >= 0 ? String(r[c.hb] ?? '').trim() : '';
+          if (/^\d{5}$/.test(hb)) { cls = +hb.slice(1, 3); no = +hb.slice(3); }
+          if (cls == null && c.cls >= 0) cls = num(r[c.cls]); if (no == null && c.no >= 0) no = num(r[c.no]);
+          const name = c.name >= 0 ? String(r[c.name] ?? '').trim() : '';
+          const items = data.map(i => ({ title: h[i], text: String(r[i] ?? '').trim() })).filter(x => x.text);
+          if (no == null || !items.length) return;
+          rows.push({ cls, no, name, items });
+        });
+      }
+      if (!rows.length) { $('#rbBody', m).innerHTML = '<p class="bad">반·번호(또는 학번) 열과 내용 열이 있는 제목 줄을 찾지 못했습니다. 제목 줄까지 함께 복사해 주세요.</p>'; $('#rbGo', m).disabled = true; return; }
+      const ok = [], warn = [];
+      for (const x of rows) {
+        let e = null;
+        if (x.cls != null) e = t.roster.find(y => y.cls === x.cls && y.no === x.no);
+        else if (x.name) { const c = t.roster.filter(y => sname(y.sid) === x.name && y.no === x.no); if (c.length === 1) e = c[0]; }
+        const who = `${x.cls != null ? x.cls + '반 ' : ''}${x.no}번 ${x.name}`;
+        if (!e) { warn.push(`${who}: 이 과목 명단에 없음 → 건너뜀`); continue; }
+        if (x.name && sname(e.sid) !== x.name) { warn.push(`${who}: 명단에는 “${sname(e.sid)}” → 건너뜀`); continue; }
+        ok.push({ e, items: x.items });
+      }
+      plan = ok; const nItems = ok.reduce((a, x) => a + x.items.length, 0);
+      const ex = ok[0];
+      $('#rbBody', m).innerHTML = `<h3 style="font-size:14px;margin:12px 0 6px">읽은 내용</h3>
+        <div class="note">자료 열: ${(cols || []).map(c => `<b>${esc(c)}</b>`).join(', ') || '-'} · 학생 ${ok.length}명 · 자료 ${nItems}개</div>
+        ${ex ? `<div class="memo ref" style="margin-top:6px"><span class="c">${esc(hakbun(t.config, ex.e))} ${esc(sname(ex.e.sid))}</span><span class="t">${ex.items.map(i => `<b>${esc(i.title)}</b>: ${esc(i.text.length > 120 ? i.text.slice(0, 120) + '…' : i.text)}`).join('<br>')}</span></div>` : ''}
+        <label style="display:flex;gap:6px;align-items:center;margin-top:10px"><input type="checkbox" id="rbRep" checked> 같은 제목의 자료가 이미 있으면 새 내용으로 바꾸기</label>
+        ${warn.length ? `<details style="margin-top:8px"><summary class="bad">건너뛴 줄 ${warn.length}개</summary><div class="note">${warn.map(esc).join('<br>')}</div></details>` : ''}`;
+      $('#rbGo', m).disabled = !ok.length;
+    };
+    const fromFile = async (f) => { try { load(await XIO.readAny(f)); } catch (err) { $('#rbBody', m).innerHTML = `<p class="bad">${esc(err.message)}</p>`; } };
+    dropify($('#rbdz', m), (fs) => fromFile(fs[0])); $('#rbf', m).onchange = (e) => fromFile(e.target.files[0]);
+    $('#rbtB', m).onclick = () => load([{ name: '붙여넣기', rows: XIO.parseDelimited($('#rbt', m).value) }]);
+    $('#rbGo', m).onclick = () => {
+      const rp = $('#rbRep', m).checked; let add = 0, upd = 0;
+      for (const { e, items } of plan) {
+        const L = (t.refs[e.sid] = t.refs[e.sid] || []);
+        for (const it of items) {
+          const old = rp && L.find(x => x.title === it.title);
+          if (old) { if (old.text !== it.text) { old.text = it.text; upd++; } }
+          else if (!L.some(x => x.title === it.title && x.text === it.text)) { L.push({ id: uid('r'), title: it.title, text: it.text }); add++; }
+        }
+      }
+      save(); close(); renderApp(); toast(`참고자료 ${add}개 추가${upd ? `, ${upd}개 바꿈` : ''}`);
+    };
+  });
 }
 function levelWord(a, ac) {
   if (a.score == null) return '미평가';
@@ -925,27 +1005,27 @@ function levelWord(a, ac) {
 }
 function seteukPrompt(t, R, sid) {
   const cfg = t.config, r = R[sid], st = DB.students[sid], maxB = DB.settings.seteukBytes || 1500;
-  const memos = st.memos.filter(m => m.termId === t.id).sort((a, b) => a.date.localeCompare(b.date));
+  const memos = st.memos.filter(m => m.termId === t.id).sort((a, b) => a.date.localeCompare(b.date)), refs = refsOf(t, sid);
   return `고등학교 ${cfg.grade}학년 「${cfg.subject}」 과목의 교과 세부능력 및 특기사항(세특) 초안을 써 주세요.
 
 [수업·평가 활동]
 ${cfg.areas.map(a => `- ${a.name}: ${a.desc || ''}`).join('\n')}${cfg.seteukContext ? '\n- 수업 전반: ' + cfg.seteukContext : ''}
 
-[교사 관찰 메모] (이 내용에 근거해서만 쓸 것)
-${memos.length ? memos.map(m => `- (${m.cat}) ${m.text}`).join('\n') : '- (메모 없음: 활동 참여 사실 위주로 짧게)'}
-
+[교사 관찰 메모] (아래 메모와 참고자료에 근거해서만 쓸 것)
+${memos.length ? memos.map(m => `- (${m.cat}) ${m.text}`).join('\n') : (refs.length ? '- (메모 없음)' : '- (메모 없음: 활동 참여 사실 위주로 짧게)')}
+${refs.length ? `\n[과제·활동 참고자료] (학생이 한 과제·보고서 등을 요약한 자료)\n${refs.map(x => `- ${x.title ? x.title + ': ' : ''}${x.text.replace(/\s*\n\s*/g, ' ')}`).join('\n')}\n` : ''}
 [참고용 수행 수준] (글에 점수·등급·척도·순위를 직접 쓰지 말 것)
 ${r.areas.map((a, i) => `- ${a.name}: ${levelWord(a, cfg.areas[i])}`).join('\n')}${r.abs ? `\n- 학기 전반 성취 수준: ${{ A: '매우 높음', B: '높음', C: '보통', D: '다소 낮음', E: '낮음' }[r.abs]}` : ''}
 
 [작성 조건]
 - 학교생활기록부 기재요령 준수: 점수·석차·등급, 교외 대회·수상·인증, 논문, 특정 기관·상호명, 사교육 관련 내용 쓰지 않기.
 - 주어(학생 이름) 없이 '~함', '~임', '~보임' 같은 명사형 종결 문체, 한 문단.
-- 메모에 없는 활동·도서·탐구 주제를 지어내지 말고, 관찰된 사실 → 드러난 역량 순서로 구체적으로 쓰기.
+- 메모·참고자료에 없는 활동·도서·탐구 주제를 지어내지 말고, 관찰된 사실 → 드러난 역량 순서로 구체적으로 쓰기.
 - 분량: NEIS 기준 ${maxB}바이트(한글 약 ${Math.floor(maxB / 3)}자) 이내, 가능하면 ${Math.floor(maxB / 3 * 0.8)}자 안팎.
 - 결과는 세특 문장만 출력.`;
 }
 function bulkPrompt(t, R, list) {
-  const parts = list.filter(e => DB.students[e.sid].memos.some(m => m.termId === t.id)).map(e => `### 학생 ${e.no}번\n` + seteukPrompt(t, R, e.sid).split('[교사 관찰 메모]')[1].split('[작성 조건]')[0].trim());
+  const parts = list.filter(e => hasSeteukSrc(t, e.sid)).map(e => `### 학생 ${e.no}번\n` + seteukPrompt(t, R, e.sid).split('[교사 관찰 메모]')[1].split('[작성 조건]')[0].trim());
   return `아래 여러 학생 각각에 대해 고등학교 「${t.config.subject}」 세특 초안을 써 주세요. 학생마다 "### n번" 제목 아래에 결과만 쓰세요.\n\n[수업·평가 활동]\n${t.config.areas.map(a => `- ${a.name}: ${a.desc || ''}`).join('\n')}\n\n` + parts.join('\n\n') + `\n\n[작성 조건]\n` + seteukPrompt(t, R, list[0].sid).split('[작성 조건]')[1].replace('- 결과는 세특 문장만 출력.', '');
 }
 function basicDraft(t, R, sid) {
@@ -953,7 +1033,8 @@ function basicDraft(t, R, sid) {
   const memos = st.memos.filter(m => m.termId === t.id).sort((a, b) => a.date.localeCompare(b.date));
   const end = (s) => { s = s.trim().replace(/[.。]$/, ''); if (/(함|임|음|됨|봄|짐|핌|냄|김|줌|움)$/.test(s)) return s + '.'; return s + '함.'; };
   const lines = cfg.areas.map((a, i) => { const lv = levelWord(r.areas[i], a); const base = a.name; return lv === '미평가' ? '' : `${base} 활동에 ${lv.startsWith('참여') || lv.startsWith('성실') ? '참여하여 과제를 수행함.' : ({ '매우 우수': '참여하여 개념을 정확하게 적용하는 모습을 보임.', '우수': '참여하여 개념을 바르게 이해하고 적용함.', '보통': '참여하여 기본 개념을 익힘.', '노력 필요': '참여하며 기본 개념을 다지려고 노력함.' })[lv]}`; }).filter(Boolean);
-  return [...lines, ...memos.map(m => end(m.text))].join(' ');
+  const refLines = refsOf(t, sid).flatMap(x => x.text.split(/\n+|(?<=[.。])\s+/).map(z => z.trim()).filter(z => z.length > 1));
+  return [...lines, ...memos.map(m => end(m.text)), ...refLines.map(end)].join(' ');
 }
 function aiReady() { const m = DB.settings.aiMode; return (m === 'api' && !!DB.settings.apiKey) || (m === 'sub' && !!API); }
 async function callClaude(prompt) {
