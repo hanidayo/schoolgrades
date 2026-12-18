@@ -1155,7 +1155,7 @@ function bindSettings() {
     $$('[data-ai]').forEach(b => b.onclick = () => { DB.settings.aiMode = b.dataset.ai; save(); $('#aiPanel').innerHTML = '<h3>세특 AI</h3>' + aiPanel(cfg); bindAi(); });
     if ($('#subHow')) $('#subHow').onclick = subHowTo;
     if ($('#apiLink')) $('#apiLink').onclick = (e) => { e.preventDefault(); openURL('https://console.anthropic.com/settings/keys'); };
-    if ($('#subChk')) $('#subChk').onclick = async () => { $('#subMsg').textContent = '확인 중…'; try { const r = await (await api('/api/claude/check')).json(); $('#subMsg').innerHTML = r.ok ? `<span class="ok">연결됨 · ${esc(r.version)}</span>` : `<span class="bad">${esc(r.error)}</span> — [준비 방법]을 확인하세요`; } catch (e) { $('#subMsg').textContent = '확인 실패'; } };
+    if ($('#subChk')) $('#subChk').onclick = async () => { $('#subMsg').textContent = '확인 중… (Claude에게 짧게 물어보는 중, 최대 1분)'; try { const r = await (await api('/api/claude/check')).json(); $('#subMsg').innerHTML = r.ok ? `<span class="ok">연결됨 · 로그인 확인 · ${esc(r.version)}</span>` : `<span class="bad">${esc(r.error)}</span>${r.version ? '' : ' — [준비 방법]을 확인하세요'}`; } catch (e) { $('#subMsg').textContent = '확인 실패'; } };
   };
   bindAi();
   bindMobSettings($('#mobSet'));

@@ -315,6 +315,11 @@ func main() {
 			json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": err.Error()})
 			return
 		}
+		// 실제로 짧게 물어봐서 로그인까지 확인
+		if _, err := runClaudeT("OK라고만 답하세요.", 90*time.Second); err != nil {
+			json.NewEncoder(w).Encode(map[string]any{"ok": false, "version": v, "error": err.Error()})
+			return
+		}
 		json.NewEncoder(w).Encode(map[string]any{"ok": true, "version": v})
 	}))
 	mux.HandleFunc("/api/claude", guard(func(w http.ResponseWriter, r *http.Request) {

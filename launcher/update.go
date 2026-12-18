@@ -230,11 +230,15 @@ func claudeVersion() (string, error) {
 }
 
 func runClaude(prompt string) (string, error) {
+	return runClaudeT(prompt, 4*time.Minute)
+}
+
+func runClaudeT(prompt string, limit time.Duration) (string, error) {
 	p := findClaude()
 	if p == "" {
 		return "", errors.New("Claude Code가 설치되어 있지 않습니다. [설정 → 세특 AI → 준비 방법]을 확인하세요")
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 4*time.Minute)
+	ctx, cancel := context.WithTimeout(context.Background(), limit)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, p, "-p", "--output-format", "text")
 	cmd.Stdin = strings.NewReader(prompt)
@@ -243,12 +247,21 @@ func runClaude(prompt string) (string, error) {
 	out, err := cmd.CombinedOutput()
 	s := strings.TrimSpace(string(out))
 	if err != nil {
-		low := strings.ToLower(s)
-		if strings.Contains(low, "login") || strings.Contains(low, "auth") || strings.Contains(low, "api key") {
-			return "", errors.New("Claude 로그인이 필요합니다. 명령 창에서 claude 를 실행해 로그인하세요")
+		if ctx.Err() == context.DeadlineExceeded {
+			return "", errors.New("Claude 응답이 너무 오래 걸려 멈췄습니다. 잠시 뒤 다시 해 보세요")
 		}
 		if s == "" {
 			s = err.Error()
+		}
+		if r := []rune(s); len(r) > 400 {
+			s = string(r[:400]) + "…"
+		}
+		low := strings.ToLower(s)
+		// 진짜 로그인 문제일 때만 로그인 안내 (원래 메시지도 함께 보여 줌)
+		for _, k := range []string{"/login", "not logged in", "please log in", "please run claude", "invalid api key", "oauth token", "authentication_error", "unauthorized", "401"} {
+			if strings.Contains(low, k) {
+				return "", errors.New("Claude 로그인 문제입니다. [설정 → 세특 AI → 준비 방법 → 로그인 창 열기]로 다시 로그인해 보세요. (Claude 메시지: " + s + ")")
+			}
 		}
 		return "", errors.New("Claude 실행 오류: " + s)
 	}
