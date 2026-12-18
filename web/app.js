@@ -146,6 +146,8 @@ const TABS = [['view', '전체 성적 조회'], ['counsel', '학생별 조회'],
 const svg = (p, s = 20) => `<svg aria-hidden="true" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`;
 function renderApp() {
   const t = T(); const withList = UI.tab === 'memo' && t.roster.length;
+  // 학생 목록 스크롤 위치 기억 (같은 과목·같은 반이면 그대로 둠)
+  const pl = document.querySelector('#lc .items'), keepKey = t.id + '|' + UI.cls, keepTop = pl && UI._lcKey === keepKey ? pl.scrollTop : null;
   app().innerHTML = `<div class="shell"><aside class="clay side">
     <div class="logo"><div class="mark puff">${svg('<path d="M4 19V9M10 19V5M16 19v-7M22 19H2"></path>', 22).replace('currentColor', '#fff')}</div><div><div class="t h">성적 확인</div><div class="s">${esc(DB.settings.school || '성적 관리 프로그램')}</div></div></div>
     <div class="termrow"><select id="termSel" title="과목 고르기 · 과목 추가">${termsSorted().reverse().map(x => `<option value="${x.id}" ${x.id === t.id ? 'selected' : ''}>${esc(termLabel(x))}</option>`).join('')}<option value="__add">＋ 과목 추가…</option></select></div>
@@ -167,7 +169,11 @@ function renderApp() {
   if ($('#updC')) $('#updC').onclick = () => checkUpdate(true);
   $('#helpB').onclick = () => openURL('https://hanidayo.github.io/schoolgrades/manual/');
   if ($('#updB')) $('#updB').onclick = () => showUpdate();
-  if (withList) renderListCol();
+  if (withList) {
+    renderListCol();
+    const nl = document.querySelector('#lc .items'); UI._lcKey = t.id + '|' + UI.cls;
+    if (nl) { if (keepTop != null) nl.scrollTop = keepTop; const on = nl.querySelector('.it.on'); if (on) { const a = on.offsetTop - nl.offsetTop, h = on.offsetHeight; if (a < nl.scrollTop || a + h > nl.scrollTop + nl.clientHeight) nl.scrollTop = a - nl.clientHeight / 2 + h / 2; } }
+  }
   ({ view: renderView, counsel: renderCounsel, input: renderInput, output: renderOutput, memo: renderMemo, check: renderCheck, subject: renderSubject, settings: renderSettings })[UI.tab]();
 }
 function ensureSel() {

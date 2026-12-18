@@ -1,7 +1,7 @@
 {
   "version": "1.4",
-  "notes": "- 과세특 참고자료: 과제·보고서 요약을 학생별로 저장 (메모·세특 화면)\n- [과세특 참고자료 일괄 등록]: 엑셀 파일·표 붙여넣기로 한꺼번에 등록 (열 제목 = 자료 제목)\n- 세특 AI 요청문·반 일괄 생성·기본 초안에 참고자료 반영 ('메모와 참고자료로 기본 초안 만들기')",
+  "notes": "- 과세특 참고자료: 과제·보고서 요약을 학생별로 저장 (메모·세특 화면)\n- [과세특 참고자료 일괄 등록]: 엑셀 파일·표 붙여넣기로 한꺼번에 등록 (열 제목 = 자료 제목)\n- 세특 AI 요청문·반 일괄 생성·기본 초안에 참고자료 반영 ('메모와 참고자료로 기본 초안 만들기')\n- 메모·세특: 학생을 골라도 학생 목록 스크롤 위치 유지",
   "exe": "https://raw.githubusercontent.com/hanidayo/schoolgrades/main/release/schoolgrades.exe",
-  "sha256": "0a4216fed03d43b3c11705482443d4632442bee73894d07d89cc32ec26de166d",
+  "sha256": "b1769bbffeaadcfc67e4df5e725d8c133d2c5213561e1a73336a9578c613c093",
   "page": "https://github.com/hanidayo/schoolgrades"
 }
