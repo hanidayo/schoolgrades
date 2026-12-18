@@ -229,3 +229,6 @@ tr.exrow td{background:#F3F4F8;color:#9AA0BC}tr.exrow td button{color:#9AA0BC}
 table.grid.stgrid select,table.grid.stgrid input{border:1.5px solid #DCE1EF;background:#FCFDFF;width:100%;min-width:100px;text-align:left;text-align-last:left;padding:6px 10px;-webkit-appearance:auto;appearance:auto}
 table.grid.stgrid td{padding:4px 8px}
 .ac-min .ah2 small,.ac .ah2 small{white-space:nowrap}
+.bulkchip{position:fixed;right:22px;bottom:22px;z-index:900;width:300px;padding:14px 16px;border-radius:22px;background:var(--card,#F4F6FC);box-shadow:8px 8px 22px rgba(120,130,180,.35),-6px -6px 16px rgba(255,255,255,.9);font-size:13.5px}
+.bulkchip .bt{display:flex;justify-content:space-between;align-items:center}.bulkchip .bn{color:var(--muted);font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media print{.bulkchip{display:none!important}}

@@ -21,7 +21,7 @@ import (
 //go:embed app.html
 var appHTML []byte
 
-const Version = "1.4"
+const Version = "1.5"
 const Repo = "hanidayo/schoolgrades"
 
 var (
@@ -277,6 +277,32 @@ func main() {
 		p := uniquePath(exportDir, safeName(r.URL.Query().Get("name")))
 		if err := os.WriteFile(p, b, 0o644); err != nil {
 			http.Error(w, "저장 실패: "+err.Error(), 500)
+			return
+		}
+		json.NewEncoder(w).Encode(map[string]string{"name": filepath.Base(p), "path": p})
+	}))
+	// HTML을 PDF로 저장 (Edge/Chrome 헤드리스 인쇄) → 내보내기 폴더
+	mux.HandleFunc("/api/pdf", guard(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != "POST" {
+			http.Error(w, "POST", 405)
+			return
+		}
+		b, err := io.ReadAll(io.LimitReader(r.Body, 50<<20))
+		if err != nil {
+			http.Error(w, err.Error(), 400)
+			return
+		}
+		tmp, err := os.CreateTemp("", "scorecheck_print_*.html")
+		if err != nil {
+			http.Error(w, err.Error(), 500)
+			return
+		}
+		tmp.Write(b)
+		tmp.Close()
+		defer os.Remove(tmp.Name())
+		p := uniquePath(exportDir, safeName(r.URL.Query().Get("name")))
+		if err := htmlToPDF(tmp.Name(), p); err != nil {
+			http.Error(w, err.Error(), 500)
 			return
 		}
 		json.NewEncoder(w).Encode(map[string]string{"name": filepath.Base(p), "path": p})

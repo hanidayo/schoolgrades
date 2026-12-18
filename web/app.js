@@ -1,6 +1,6 @@
 /* ===== 교사용 앱 ===== */
 const LS = 'scorecheck.v1';
-const APP_VERSION = '1.4', APP_REPO = 'hanidayo/schoolgrades', APP_AUTHOR = 'hanidayo';
+const APP_VERSION = '1.5', APP_REPO = 'hanidayo/schoolgrades', APP_AUTHOR = 'hanidayo';
 let UPDATE = null;
 const API = (() => { try { return location.protocol.startsWith('http') ? new URLSearchParams(location.search).get('t') : null; } catch (e) { return null; } })();
 let DB = null, KEY = null, SALT = null;
@@ -664,12 +664,12 @@ function clsChecks(id, cls) { return `<div class="pill-row" id="${id}">${cls.map
 const checkedCls = (id) => $$(`#${id} input:checked`).map(x => +x.value);
 function renderOutput() {
   const t = T(), cfg = t.config, cls = classesOf(t);
-  const seg = subSeg('outSub', [['neis', '나이스 일괄등록'], ['slip', '확인표 인쇄'], ['xlsx', '전체 성적표']]);
+  const seg = subSeg('outSub', [['neis', '나이스 일괄등록'], ['slip', '확인표 인쇄'], ['xlsx', '전체 성적표'], ['rec', '메모·세특']]);
   let body = '';
   if (UI.outSub === 'neis') body = `<section class="clay panel"><h3>나이스 수행평가 일괄 등록 파일<small>올려주신 양식(과목·반·번호·성명 + 영역별 만점/점수)과 같은 모양으로 반마다 한 파일</small></h3>
     <div class="row" style="margin-bottom:10px"><span>나이스 과목 표기</span> <b class="dent" style="padding:4px 12px;border-radius:999px">${esc(neisLabel(cfg) || '정하지 않음')}</b> <button class="btn small" id="neisLbl">바꾸기</button><span class="note">나이스 화면의 과목 표기와 글자 하나까지 같아야 올라갑니다 (예: 미적분Ⅰ(4)).</span></div>
     ${clsChecks('nc', cls)}<div class="pill-row" style="margin-top:10px" id="na">${cfg.areas.map(a => `<label><input type="checkbox" value="${a.id}" checked>${esc(a.neisName || a.name)} (${fmt(a.max)})</label>`).join('')}</div>
-    <div class="row" style="margin-top:14px"><button class="btn primary" id="neisB">반별 파일 만들기</button><label class="btn">나이스 양식 파일에 채우기<input type="file" id="neisTpl" accept=".xlsx" multiple hidden></label></div>
+    <div class="row" style="margin-top:14px"><button class="btn primary" id="neisB">학급별 파일 만들기</button><label class="btn">나이스 양식 파일에 채우기<input type="file" id="neisTpl" accept=".xlsx" multiple hidden></label></div>
     <div class="note" style="margin-top:8px">나이스 [수행평가 파일일괄등록]에서 내려받은 양식을 고르면 그 파일에 과목·반·번호·성명·점수를 채운 파일을 만듭니다. 양식에 학생 줄이 있으면 반·번호로 찾아 점수만 채우고, 제목만 있으면 위에서 고른 반의 학생 줄을 넣습니다. 모든 칸은 텍스트 형식입니다.</div><div id="neisWarn"></div></section>`;
   else if (UI.outSub === 'slip') body = `<section class="clay panel"><h3>개별 성적 확인표 인쇄<small>A4 한 장에 여러 명 · 점선을 따라 자르세요</small></h3>
     <div class="pill-row" style="margin-bottom:10px"><label><input type="radio" name="pk" value="perf" checked> 수행평가만</label><label><input type="radio" name="pk" value="all"> 수행 + 정기고사 + 예상 성취도</label></div>
@@ -677,10 +677,11 @@ function renderOutput() {
     <div class="row" style="margin-top:12px">한 장에 <select id="pp">${[[2, '2명 (1×2)'], [3, '3명 (1×3)'], [4, '4명 (2×2)'], [6, '6명 (2×3)'], [8, '8명 (2×4)'], [10, '10명 (2×5)']].map(([v, n]) => `<option value="${v}" ${v === 8 ? 'selected' : ''}>${n}</option>`).join('')}</select>
       <label><input type="checkbox" id="pSign" checked> 학생 확인 서명란</label>${isMiddle() ? '' : '<label><input type="checkbox" id="pRel"> 예상 석차등급도 표시</label>'}<label><input type="checkbox" id="pDetail"> 수행평가 세부 항목도 표시</label></div>
     <div class="row" style="margin-top:14px"><button class="btn primary" id="printB">미리보기·인쇄</button></div></section>`;
-  else body = `<section class="clay panel"><h3>전체 성적표 엑셀 (교사용)<small>반별 시트로 만듭니다</small></h3>
+  else if (UI.outSub === 'rec') body = recBody(t, cls);
+  else body = `<section class="clay panel"><h3>전체 성적표 엑셀 (교사용)<small>학급별은 학급마다 한 시트, 전체는 한 시트</small></h3>
     ${clsChecks('fc', cls)}
     <div class="pill-row" id="fcol" style="margin-top:12px">${fullCols(cfg).map(c => `<label><input type="checkbox" value="${c.k}" ${c.def ? 'checked' : ''}>${esc(c.n)}</label>`).join('')}</div>
-    <div class="row" style="margin-top:12px"><label><input type="checkbox" id="fOne"> 모든 반을 한 시트에</label></div>
+    <div style="margin-top:12px">${splitSeg('fsplit')}</div>
     <div class="row" style="margin-top:14px"><button class="btn primary" id="fullX">엑셀 파일 만들기</button></div></section>`;
   $('#main').innerHTML = pageHead('출력', seg) + body;
   bindSeg();
@@ -689,7 +690,8 @@ function renderOutput() {
   on('#neisB', () => exportNeis(checkedCls('nc'), $$('#na input:checked').map(x => x.value)));
   if ($('#neisTpl')) $('#neisTpl').onchange = (e) => fillNeisTemplates([...e.target.files], $$('#na input:checked').map(x => x.value));
   on('#printB', () => printSlips({ kind: $('input[name=pk]:checked').value, cls: checkedCls('pc'), per: +$('#pp').value, sign: $('#pSign').checked, rel: !!($('#pRel') && $('#pRel').checked), detail: $('#pDetail').checked }));
-  on('#fullX', () => exportFull(checkedCls('fc'), $$('#fcol input:checked').map(x => x.value), $('#fOne').checked));
+  on('#fullX', () => exportFull(checkedCls('fc'), $$('#fcol input:checked').map(x => x.value), splitVal('fsplit') === 'all'));
+  if (UI.outSub === 'rec') bindRecOut(t);
   if ($('#neisTpl')) dropify($('#neisTpl').closest('label'), (fs) => fillNeisTemplates(fs, $$('#na input:checked').map(x => x.value)));
 }
 function neisSheet(t, list, areaIds) {
@@ -739,7 +741,7 @@ async function fillNeisTemplates(files, areaIds) {
       const merges = []; if (headerRows === 3 && hi === 0) [0, 1, 2, 3].forEach(c => merges.push(`${XIO.numToCol(c)}1:${XIO.numToCol(c)}3`));
       const sheet = { name: sh.name || 'empty0', rows: rows.map((r, i) => (r || []).map(v => i < headerRows ? { v: v ?? '', s: 'h' } : (v == null ? '' : String(v)))), textAll: true, merges, cols: [12, 7, 7, 10, ...Array(Math.max(0, rows[hi].length - 4)).fill(21)] };
       download(f.name.replace(/\.xlsx$/i, '') + '_점수입력.xlsx', XIO.writeXlsx([sheet]));
-      out.push(`${f.name}: ${filled}칸 채움${!hasStudents ? ` · ${cs.map(c => c + '반').join(', ')} 학생 줄을 넣음${cs.length > 1 ? ' (나이스 양식이 반별이면 반을 하나만 골라 다시 만드세요)' : ''}` : ''}${Object.keys(acol).length < areas.length ? ` · 제목을 못 찾은 영역: ${areas.filter(a => acol[a.id] == null).map(a => a.neisName).join(', ')}` : ''}${unk.length ? ` · 명단에 없는 학생 ${unk.length}명 (${unk.slice(0, 5).join(', ')})` : ''}`);
+      out.push(`${f.name}: ${filled}칸 채움${!hasStudents ? ` · ${cs.map(c => c + '반').join(', ')} 학생 줄을 넣음${cs.length > 1 ? ' (나이스 양식이 학급별이면 학급을 하나만 골라 다시 만드세요)' : ''}` : ''}${Object.keys(acol).length < areas.length ? ` · 제목을 못 찾은 영역: ${areas.filter(a => acol[a.id] == null).map(a => a.neisName).join(', ')}` : ''}${unk.length ? ` · 명단에 없는 학생 ${unk.length}명 (${unk.slice(0, 5).join(', ')})` : ''}`);
     } catch (err) { out.push(`${f.name}: 실패 – ${err.message}`); }
   }
   $('#neisWarn').innerHTML = `<div class="note">${out.map(esc).join('<br>')}</div>`;
@@ -750,7 +752,7 @@ function fullCols(cfg) {
 }
 function exportFull(cs, keys, one) {
   const t = T(), cfg = t.config, R = computeTerm(t), detail = gridCols(cfg).filter(c => !c.key.startsWith('ex.'));
-  if (!cs.length) { toast('반을 하나 이상 고르세요'); return; }
+  if (!cs.length) { toast('학급을 하나 이상 고르세요'); return; }
   const head = ['학번', '이름']; const fns = [];
   const add = (h, f, w = 10) => { head.push(h); fns.push([f, w]); };
   if (keys.includes('detail')) detail.forEach(c => add(`${c.group} ${c.label}`, (r, sc) => sc[c.key] ?? '', 12));
@@ -924,12 +926,7 @@ function renderMemo() {
   if ($('#sFree')) $('#sFree').onclick = async () => { await navigator.clipboard.writeText(seteukPrompt(t, R, sid)); toast('요청문을 복사했습니다. 열리는 Claude 창에 붙여넣으세요 (Ctrl+V).', 4000); openURL('https://claude.ai/new'); };
   if ($('#sApi')) $('#sApi').onclick = async () => { $('#sMsg').textContent = '작성 중…'; try { ta.value = await callClaude(seteukPrompt(t, R, sid)); ta.oninput(); $('#sMsg').textContent = '완료 — 사실과 다른 내용이 없는지 꼭 확인하세요.'; } catch (err) { $('#sMsg').textContent = '실패: ' + err.message; if (/로그인/.test(err.message) && API) { const b = document.createElement('button'); b.className = 'btn small primary'; b.textContent = '로그인 창 열기'; b.style.marginLeft = '8px'; b.onclick = reLogin; $('#sMsg').appendChild(b); } } };
   $('#bulkP').onclick = async () => { const p = bulkPrompt(t, R, inCls); await navigator.clipboard.writeText(p); toast(`${UI.cls}반 요청문을 복사했습니다 (번호로 구분)`); };
-  if ($('#bulkA')) $('#bulkA').onclick = async () => {
-    if (!confirm(`${UI.cls}반에서 메모나 참고자료가 있고 초안이 없는 학생의 세특을 차례로 만듭니다. 계속할까요?`)) return;
-    const todo = inCls.filter(e => !t.seteuk[e.sid] && hasSeteukSrc(t, e.sid)); let k = 0;
-    for (const e of todo) { $('#sMsg').textContent = `생성 중 ${++k}/${todo.length}`; try { t.seteuk[e.sid] = await callClaude(seteukPrompt(t, R, e.sid)); save(); } catch (err) { $('#sMsg').textContent = '중단: ' + err.message; return; } }
-    renderApp(); toast('일괄 생성 완료');
-  };
+  if ($('#bulkA')) $('#bulkA').onclick = () => runBulkSeteuk(t, inCls);
 }
 /* ---------- 과세특 참고자료 ---------- */
 function refsOf(t, sid) { return ((t.refs || {})[sid]) || []; }

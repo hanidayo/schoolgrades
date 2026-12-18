@@ -3,10 +3,14 @@
 package main
 
 import (
+	"context"
+	"errors"
+	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"syscall"
+	"time"
 	"unsafe"
 )
 
@@ -127,3 +131,27 @@ func dpapiUnprotect(b []byte) ([]byte, error) {
 }
 
 const dpapiAvailable = true
+
+// Edge/Chrome 헤드리스로 HTML 파일을 PDF로 인쇄
+func htmlToPDF(htmlPath, outPath string) error {
+	b := findBrowser()
+	if b == "" {
+		return errors.New("Edge나 Chrome을 찾지 못했습니다")
+	}
+	prof := filepath.Join(os.Getenv("LOCALAPPDATA"), "ScoreCheck", "pdf")
+	os.MkdirAll(prof, 0o755)
+	u := (&url.URL{Scheme: "file", Path: "/" + filepath.ToSlash(htmlPath)}).String()
+	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, b, "--headless=new", "--disable-gpu", "--no-first-run", "--no-pdf-header-footer",
+		"--user-data-dir="+prof, "--print-to-pdf="+outPath, u)
+	hideWindow(cmd)
+	out, err := cmd.CombinedOutput()
+	if st, e := os.Stat(outPath); e == nil && st.Size() > 0 {
+		return nil
+	}
+	if err != nil {
+		return errors.New("PDF 만들기 실패: " + err.Error() + " " + string(out))
+	}
+	return errors.New("PDF 파일이 만들어지지 않았습니다")
+}

@@ -32,7 +32,7 @@ dl dt{font-weight:700;margin-top:14px}dl dd{margin:4px 0 0}
 <a href="#subject">1. 과목 만들기</a><a class="sub" href="#roster">대상 학생 등록</a><a class="sub" href="#config">영역·비율·분할점수</a>
 <a href="#input">2. 성적 넣기</a>
 <a href="#view">3. 성적 보기</a><a class="sub" href="#counsel">학생별 조회·상담</a>
-<a href="#output">4. 나이스·인쇄</a>
+<a href="#output">4. 나이스·인쇄·출력</a>
 <a href="#memo">5. 메모·세특</a>
 <a href="#check">6. 학생에게 보여 주기</a>
 <a href="#mobile">7. 모바일로 가져가기</a><a class="sub" href="#tablet">모바일 기기에서</a><a class="sub" href="#back">수정 내용 반영</a>
@@ -95,10 +95,16 @@ dl dt{font-weight:700;margin-top:14px}dl dd{margin:4px 0 0}
 </section>
 
 <section id="output">
-<h2>4. 나이스 일괄등록 · 인쇄</h2>
-<figure><img src="img/11_output.webp" alt="나이스 일괄등록" loading="lazy"><figcaption>[출력 → 나이스 일괄등록] — 반별 수행평가 일괄 등록 파일을 만듭니다. 나이스에서 받은 양식 파일에 채워 넣을 수도 있습니다. 만든 파일은 <code>성적확인_자료\내보낸 파일</code>에 저장됩니다. 나이스에서 받은 양식에 제목만 있으면 고른 반의 학생 줄을 채워 줍니다.</figcaption></figure>
+<h2>4. 나이스 일괄등록 · 인쇄 · 출력</h2>
+<figure><img src="img/11_output.webp" alt="나이스 일괄등록" loading="lazy"><figcaption>[출력 → 나이스 일괄등록] — 학급별 수행평가 일괄 등록 파일을 만듭니다. 나이스에서 받은 양식 파일에 채워 넣을 수도 있습니다. 만든 파일은 <code>성적확인_자료\내보낸 파일</code>에 저장됩니다. 나이스에서 받은 양식에 제목만 있으면 고른 반의 학생 줄을 채워 줍니다.</figcaption></figure>
 <figure><img src="img/29_neislabel.webp" alt="나이스 과목 표기" loading="lazy"><figcaption>엑셀의 과목 칸은 나이스 화면의 과목 표기(예: <b>미적분Ⅰ(4)</b>)와 똑같아야 올라갑니다. 과목명과 학점을 넣으면 자동으로 만들고, 영문 I는 Ⅰ로 바꿉니다.</figcaption></figure>
 <figure><img src="img/12_slip.webp" alt="확인표 인쇄" loading="lazy"><figcaption>[출력 → 확인표 인쇄] — A4 한 장에 2~10명씩 개별 성적 확인표를 인쇄합니다. 잘라서 나눠 주면 다른 학생 점수가 보이지 않습니다.</figcaption></figure>
+<h3 id="recout">메모 · 참고자료 · 세특 출력</h3>
+<figure><img src="img/32_recout.webp" alt="메모·세특 출력" loading="lazy"><figcaption>[출력 → 메모·세특] — 관찰 메모, 과세특 참고자료, 세특 초안 가운데 넣을 내용과 학급을 고르고 [인쇄] · [PDF 파일] · [엑셀 (xlsx)] · [한글 (hwpx)]을 누릅니다.</figcaption></figure>
+<ul><li><b>학급별</b>: 인쇄는 학급마다 새 쪽에서 시작하고, PDF·한글은 학급마다 한 파일, 엑셀은 학급마다 한 시트로 만듭니다. <b>전체</b>: 고른 학급을 하나로 묶습니다.</li>
+<li><b>PDF 파일</b>은 내보내기 폴더에 바로 저장됩니다. <b>한글</b>은 .hwpx(한글 2014 이상)로 만들며, .hwp가 필요하면 한글에서 [다른 이름으로 저장]으로 바꿉니다.</li>
+<li>[학생마다 새 쪽]을 켜면 인쇄·PDF·한글에서 학생 한 명이 한 쪽씩 나옵니다.</li></ul>
+<p>[출력 → 전체 성적표]도 <b>학급별</b>(학급마다 한 시트) · <b>전체</b>(한 시트)를 고를 수 있습니다.</p>
 </section>
 
 <section id="memo">
@@ -115,6 +121,7 @@ dl dt{font-weight:700;margin-top:14px}dl dd{margin:4px 0 0}
 <div class="tip">노션 등에서 받은 과제를 학생별로 요약해 엑셀 한 장(반·번호·이름·요약)으로 만들어 두면 한 번에 넣을 수 있습니다.</div>
 <h3>세특 초안 만들기</h3>
 <figure><img src="img/31_refdraft.webp" alt="메모와 참고자료로 세특 초안" loading="lazy"><figcaption>[메모와 참고자료로 기본 초안 만들기]는 수행 수준·관찰 메모·참고자료를 이어 붙여 초안을 만듭니다. AI 요청문과 반 일괄 생성에도 메모와 참고자료가 함께 들어갑니다. 나이스 바이트 수가 표시됩니다.</figcaption></figure>
+<p>[○반 AI 일괄 생성]을 누르면 진행 창이 뜨고, 화면 오른쪽 아래에 진행 상황이 계속 보입니다. 다른 화면으로 옮겨도 계속 만들고, [멈추기]를 누르면 지금 학생까지 만든 뒤 멈춥니다.</p>
 <p>세특 AI는 [설정 → 세특 AI]에서 고릅니다.</p>
 <ul><li><b>무료</b>: 기본 초안을 만들거나, 요청문을 복사해 claude.ai 등에 붙여 넣습니다.</li>
 <li><b>구독(Claude Pro·Max)</b>: [준비 방법]에서 <b>[설치 창 열기] → [로그인 창 열기]</b> 순서로 누르면 됩니다.</li>

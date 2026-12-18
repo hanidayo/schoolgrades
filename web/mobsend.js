@@ -58,7 +58,7 @@ function openMobileSend() {
     $$('#msD button', m).forEach(b => b.onclick = () => { days = +b.dataset.v; $$('#msD button', m).forEach(x => x.classList.toggle('on', x === b)); });
     $$('#msP button', m).forEach(b => b.onclick = () => { p = b.dataset.v; $$('#msP button', m).forEach(x => x.classList.toggle('on', x === b)); info(); });
     $('#msGo', m).onclick = async () => {
-      const classes = $$('#msC input:checked', m).map(x => +x.value); if (!classes.length) { toast('반을 하나 이상 고르세요'); return; }
+      const classes = $$('#msC input:checked', m).map(x => +x.value); if (!classes.length) { toast('학급을 하나 이상 고르세요'); return; }
       if (p !== 'f' && !(CLOUD && CLOUD[p] && CLOUD[p].connected)) { toast('클라우드를 먼저 연결해 주세요'); return; }
       if (p === 'g' && !ms.g.apiKey) { toast('[설정 → 모바일]에 구글 API 키를 넣어 주세요'); return; }
       const pw = $('#msPw1', m).value; if (p === 'f' && pw.length < 6) { toast('파일 비밀번호를 6자 이상 정하세요'); return; }
