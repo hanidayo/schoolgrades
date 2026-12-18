@@ -943,7 +943,8 @@ function openRefBulk() {
     <textarea id="rbt" rows="5" style="margin-top:8px" placeholder="또는 엑셀에서 제목 줄까지 복사해서 붙여넣으세요"></textarea><button class="btn" id="rbtB" style="margin-top:6px">읽기</button>
     <div id="rbBody"></div>
     <div class="note warn" style="margin-top:8px">개인정보 유출 주의: 내용에 학생을 알아볼 수 있는 정보(이름·연락처·건강·가정 형편 등)가 없는지 확인하세요. AI 요청문에 그대로 들어갑니다.</div>
-    <div class="row between" style="margin-top:12px"><span class="note" id="rbInfo"></span><div class="row"><button class="btn" data-close>닫기</button><button class="btn primary" id="rbGo" disabled>등록</button></div></div>`, (m, close) => {
+    <div class="row between" style="margin-top:12px"><button class="btn small danger" id="rbDel">등록된 자료 일괄 삭제…</button><div class="row"><button class="btn" data-close>닫기</button><button class="btn primary" id="rbGo" disabled>등록</button></div></div>`, (m, close) => {
+    $('#rbDel', m).onclick = () => { close(); openRefDelete(); };
     let plan = null, rep = true;
     const load = (sheets) => {
       const rows = []; let cols = null;
@@ -1012,6 +1013,28 @@ function openRefBulk() {
         }
       }
       save(); close(); renderApp(); toast(`참고자료 ${add}개 추가${upd ? `, ${upd}개 바꿈` : ''}`);
+    };
+  });
+}
+// 이 과목에 등록된 참고자료를 제목별로 한꺼번에 지우기
+function openRefDelete() {
+  const t = T(), cnt = {};
+  Object.values(t.refs || {}).forEach(L => L.forEach(x => { const k = x.title || '(제목 없음)'; cnt[k] = (cnt[k] || 0) + 1; }));
+  const titles = Object.keys(cnt);
+  if (!titles.length) { toast('이 과목에 등록된 참고자료가 없습니다'); return; }
+  modal(`<h2>과세특 참고자료 일괄 삭제</h2>
+    <p class="note">${esc(termLabel(t))}의 모든 학생에게서, 고른 제목의 참고자료를 지웁니다. 관찰 메모와 세특 초안은 그대로 둡니다.</p>
+    <div style="display:flex;flex-direction:column;gap:8px;margin:12px 0">${titles.map((k, i) => `<label style="display:flex;gap:8px;align-items:center"><input type="checkbox" data-t="${i}"> <b>${esc(k)}</b> <span class="muted">${cnt[k]}개</span></label>`).join('')}</div>
+    <div class="row between"><button class="btn small" id="rdAll">모두 고르기</button><div class="row"><button class="btn" data-close>닫기</button><button class="btn danger" id="rdGo" disabled>삭제</button></div></div>`, (m, close) => {
+    const picked = () => $$('[data-t]', m).filter(c => c.checked).map(c => titles[+c.dataset.t]);
+    const upd = () => { const p = picked(), n = p.reduce((a, k) => a + cnt[k], 0); $('#rdGo', m).disabled = !p.length; $('#rdGo', m).textContent = p.length ? `${n}개 삭제` : '삭제'; };
+    $$('[data-t]', m).forEach(c => c.onchange = upd);
+    $('#rdAll', m).onclick = () => { $$('[data-t]', m).forEach(c => c.checked = true); upd(); };
+    $('#rdGo', m).onclick = () => {
+      const p = new Set(picked()), n = [...p].reduce((a, k) => a + cnt[k], 0);
+      if (!confirm(`참고자료 ${n}개(${[...p].join(', ')})를 삭제할까요? 되돌릴 수 없습니다.`)) return;
+      Object.keys(t.refs).forEach(sid => { t.refs[sid] = t.refs[sid].filter(x => !p.has(x.title || '(제목 없음)')); if (!t.refs[sid].length) delete t.refs[sid]; });
+      save(); close(); renderApp(); toast(`참고자료 ${n}개를 삭제했습니다`);
     };
   });
 }
