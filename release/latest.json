@@ -1,7 +1,7 @@
 {
   "version": "1.4",
-  "notes": "- 과세특 참고자료: 과제·보고서 요약을 학생별로 저장 (메모·세특 화면)\n- [과세특 참고자료 일괄 등록]: 엑셀 파일·표 붙여넣기로 한꺼번에 등록 (열 제목 = 자료 제목)\n- 세특 AI 요청문·반 일괄 생성·기본 초안에 참고자료 반영 ('메모와 참고자료로 기본 초안 만들기')\n- 메모·세특: 학생을 골라도 학생 목록 스크롤 위치 유지\n- Claude 구독: 로그인 만료 시 안내와 [로그인 창 열기](claude auth login), 연결 확인에서 로그인까지 확인",
+  "notes": "- 과세특 참고자료: 과제·보고서 요약을 학생별로 저장 (메모·세특 화면)\n- [과세특 참고자료 일괄 등록]: 엑셀 파일·표 붙여넣기로 한꺼번에 등록 (열 제목 = 자료 제목)\n- 세특 AI 요청문·반 일괄 생성·기본 초안에 참고자료 반영 ('메모와 참고자료로 기본 초안 만들기')\n- 메모·세특: 학생을 골라도 학생 목록 스크롤 위치 유지\n- Claude 구독: 로그인 만료 시 안내와 [로그인 창 열기](claude auth login), 연결 확인에서 로그인까지 확인\n- 메모·세특: 학생 목록 칸 넓힘 (메모·자료·초안 표시가 한 줄에)",
   "exe": "https://raw.githubusercontent.com/hanidayo/schoolgrades/main/release/schoolgrades.exe",
-  "sha256": "cbb34518695d82a4e0f1702c8531d9c843344bce89efd1eb8f6077ea9f89373c",
+  "sha256": "14da6d2f0ffc7f2ffeb0b1f102f2eff711f7a3ecd953bf94f2889710eaf63ad0",
   "page": "https://github.com/hanidayo/schoolgrades"
 }
