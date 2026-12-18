@@ -1,7 +1,7 @@
 {
-  "version": "1.2",
-  "notes": "- 학생 확인(PC 확인 모드·모바일): 모니터·태블릿 화면에 꽉 차게 자동 확대, 보여 주는 항목 수에 맞춰 배치\n- 받은 점수를 크고 진하게, 정기고사 글자·막대도 크게\n- [세부 영역]을 수행평가 제목 옆 하나로 — 팝업에서 모든 영역의 세부 점수·산출 방식을 크게 보기\n- 분할점수 빈칸은 성취도 단계 기본값 사용(시험은 만점에 맞춰)",
+  "version": "1.3",
+  "notes": "- 석차: 환산 합계를 소수 셋째 자리에서 반올림해 소수 둘째 자리까지 구한 값으로 산출 (기존 과목도 자동 변경)\n- 과목 설정 → 반올림 → 석차 기준에 '합계 소수 둘째 자리' 추가\n- 모바일 학생 확인: 수행평가·정기고사는 위 줄에 나란히, 그래프는 아래 줄에 꽉 차게",
   "exe": "https://raw.githubusercontent.com/hanidayo/schoolgrades/main/release/schoolgrades.exe",
-  "sha256": "f67652a075fbb7eb448588b82bc22574c92b84fad9d6ed7e45652ad9c322ddeb",
+  "sha256": "9548480db78c14706c87a0b0e51bea0692f7f71030324eff11de73f5d52db98b",
   "page": "https://github.com/hanidayo/schoolgrades"
 }
