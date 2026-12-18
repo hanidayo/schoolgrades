@@ -258,9 +258,9 @@ func runClaudeT(prompt string, limit time.Duration) (string, error) {
 		}
 		low := strings.ToLower(s)
 		// 진짜 로그인 문제일 때만 로그인 안내 (원래 메시지도 함께 보여 줌)
-		for _, k := range []string{"/login", "not logged in", "please log in", "please run claude", "invalid api key", "oauth token", "authentication_error", "unauthorized", "401"} {
+		for _, k := range []string{"/login", "not logged in", "please log in", "please run claude", "invalid api key", "oauth token", "authentication_error", "failed to authenticate", "auth login", "unauthorized", "401"} {
 			if strings.Contains(low, k) {
-				return "", errors.New("Claude 로그인 문제입니다. [설정 → 세특 AI → 준비 방법 → 로그인 창 열기]로 다시 로그인해 보세요. (Claude 메시지: " + s + ")")
+				return "", errors.New("Claude 로그인이 끝났습니다(기간 만료 등). [로그인 창 열기]로 다시 로그인하세요. (Claude 메시지: " + s + ")")
 			}
 		}
 		return "", errors.New("Claude 실행 오류: " + s)

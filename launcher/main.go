@@ -357,7 +357,9 @@ func main() {
 				http.Error(w, "Claude Code를 찾지 못했습니다. 먼저 [설치 창 열기]로 설치를 마쳐 주세요.", 404)
 				return
 			}
-			if err := openConsole(p); err != nil {
+			// 로그인만 다시 하는 명령 (claude auth login) — 창은 끝나도 열어 둠
+			cmdline := "& '" + strings.ReplaceAll(p, "'", "''") + "' auth login; Write-Host ''; Write-Host '로그인이 끝났으면 이 창을 닫고, 성적 확인 프로그램에서 [연결 확인]을 누르세요.' -ForegroundColor Green"
+			if err := openConsole("powershell.exe", "-NoExit", "-ExecutionPolicy", "Bypass", "-Command", cmdline); err != nil {
 				http.Error(w, "창을 열지 못했습니다: "+err.Error(), 500)
 				return
 			}

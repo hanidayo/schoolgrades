@@ -922,7 +922,7 @@ function renderMemo() {
   $('#sBasic').onclick = () => { if (ta.value && !confirm('지금 초안을 기본 초안으로 바꿀까요?')) return; ta.value = basicDraft(t, R, sid); ta.oninput(); };
   $('#sCopy').onclick = async () => { await navigator.clipboard.writeText(seteukPrompt(t, R, sid)); toast('요청문을 복사했습니다. Claude 대화창에 붙여넣으세요.'); };
   if ($('#sFree')) $('#sFree').onclick = async () => { await navigator.clipboard.writeText(seteukPrompt(t, R, sid)); toast('요청문을 복사했습니다. 열리는 Claude 창에 붙여넣으세요 (Ctrl+V).', 4000); openURL('https://claude.ai/new'); };
-  if ($('#sApi')) $('#sApi').onclick = async () => { $('#sMsg').textContent = '작성 중…'; try { ta.value = await callClaude(seteukPrompt(t, R, sid)); ta.oninput(); $('#sMsg').textContent = '완료 — 사실과 다른 내용이 없는지 꼭 확인하세요.'; } catch (err) { $('#sMsg').textContent = '실패: ' + err.message; } };
+  if ($('#sApi')) $('#sApi').onclick = async () => { $('#sMsg').textContent = '작성 중…'; try { ta.value = await callClaude(seteukPrompt(t, R, sid)); ta.oninput(); $('#sMsg').textContent = '완료 — 사실과 다른 내용이 없는지 꼭 확인하세요.'; } catch (err) { $('#sMsg').textContent = '실패: ' + err.message; if (/로그인/.test(err.message) && API) { const b = document.createElement('button'); b.className = 'btn small primary'; b.textContent = '로그인 창 열기'; b.style.marginLeft = '8px'; b.onclick = reLogin; $('#sMsg').appendChild(b); } } };
   $('#bulkP').onclick = async () => { const p = bulkPrompt(t, R, inCls); await navigator.clipboard.writeText(p); toast(`${UI.cls}반 요청문을 복사했습니다 (번호로 구분)`); };
   if ($('#bulkA')) $('#bulkA').onclick = async () => {
     if (!confirm(`${UI.cls}반에서 메모나 참고자료가 있고 초안이 없는 학생의 세특을 차례로 만듭니다. 계속할까요?`)) return;
@@ -1065,13 +1065,14 @@ function aiPanel(cfg) {
     <div class="form-grid" style="margin-top:12px"><label>세특 최대 바이트${inp('S.seteukBytes', 'number')}</label></div>
     <label class="note" style="display:block;margin-top:8px">수업 전반 설명 (세특 요청문에 함께 들어감)<textarea data-b="T.config.seteukContext" data-t="str" rows="2">${esc(cfg.seteukContext || '')}</textarea></label>`;
 }
+async function reLogin() { try { await api('/api/claude/console?do=login'); toast('새 창에서 브라우저 로그인을 마친 뒤, [연결 확인]이나 [AI로 바로 작성]을 다시 누르세요', 6000); } catch (e) { toast(e.message, 6000); } }
 function subHowTo() {
   modal(`<h2>구독(Claude Pro·Max)으로 쓰는 준비</h2>
     <ol style="line-height:1.9;padding-left:20px;margin:0">
       <li><b>Claude 구독 확인</b> — claude.ai에서 Pro 또는 Max 요금제를 쓰고 있어야 합니다. 무료 계정은 이 방식을 쓸 수 없습니다.</li>
       <li><b>Claude Code 설치</b> — ${API ? '<button class="btn small primary" id="ccInst">설치 창 열기</button> 를 누르면 PowerShell이 열려 바로 설치합니다. 직접 하려면 ' : ''}시작 메뉴에서 <b>PowerShell</b>을 열고 아래 명령을 붙여넣어 실행합니다.<br><code class="cmd">irm https://claude.ai/install.ps1 | iex</code><br><span class="note">설치 방법은 바뀔 수 있으니 <a href="#" data-url="https://code.claude.com/docs/en/setup">Claude Code 설치 안내</a>를 함께 확인하세요.</span></li>
-      <li><b>로그인</b> — ${API ? '<button class="btn small primary" id="ccLogin">로그인 창 열기</button> 를 누르거나, ' : ''}<b>새로 연</b> PowerShell에 <code class="cmd">claude</code>를 입력합니다. 처음 실행하면 화면 테마 등을 묻고, 로그인 방법에서 <b>Claude 계정(구독)</b>을 고르면 브라우저가 열립니다. 구독 중인 계정으로 로그인·승인한 뒤 창으로 돌아와 안내를 마치고 <code class="cmd">/exit</code>로 닫습니다.<br><span class="note">설치 직후 <b>이미 열려 있던</b> PowerShell에서는 'claude'를 찾지 못한다는 오류가 납니다. 창을 닫고 새로 열거나 [로그인 창 열기]를 쓰세요.</span></li>
-      <li><b>연결 확인</b> — 이 프로그램을 다시 실행하고 [설정 → 세특 AI → 구독]에서 <b>연결 확인</b>을 누릅니다. 버전이 보이면 준비 끝입니다.</li>
+      <li><b>로그인</b> — ${API ? '<button class="btn small primary" id="ccLogin">로그인 창 열기</button> 를 누르거나, ' : ''}<b>새로 연</b> PowerShell에 <code class="cmd">claude auth login</code>을 입력합니다. 브라우저가 열리면 구독 중인 계정으로 로그인·승인하고 창을 닫습니다.<br><span class="note">설치 직후 <b>이미 열려 있던</b> PowerShell에서는 'claude'를 찾지 못한다는 오류가 납니다. 창을 닫고 새로 열거나 [로그인 창 열기]를 쓰세요.</span></li>
+      <li><b>연결 확인</b> — 이 프로그램을 다시 실행하고 [설정 → 세특 AI → 구독]에서 <b>연결 확인</b>을 누릅니다. '연결됨 · 로그인 확인'이 보이면 준비 끝입니다.<br><span class="note">로그인은 시간이 지나면 끝날 수 있습니다. '로그인이 끝났습니다'가 나오면 [로그인 창 열기]로 다시 로그인하세요.</span></li>
       <li><b>사용</b> — [메모·세특]에서 <b>AI로 바로 작성</b>을 누르면 Claude Code가 초안을 만들어 넣습니다. 한 명에 30초~1분쯤 걸립니다.</li></ol>
     <p class="note" style="margin-top:12px">학교 컴퓨터에서는 설치가 막혀 있을 수 있습니다. 그때는 [무료] 방식(요청문 복사 → claude.ai에 붙여넣기)을 쓰세요. 구독 사용량 한도 안에서만 작성됩니다.</p>
     ${PRIVACY_NOTE}
@@ -1155,7 +1156,7 @@ function bindSettings() {
     $$('[data-ai]').forEach(b => b.onclick = () => { DB.settings.aiMode = b.dataset.ai; save(); $('#aiPanel').innerHTML = '<h3>세특 AI</h3>' + aiPanel(cfg); bindAi(); });
     if ($('#subHow')) $('#subHow').onclick = subHowTo;
     if ($('#apiLink')) $('#apiLink').onclick = (e) => { e.preventDefault(); openURL('https://console.anthropic.com/settings/keys'); };
-    if ($('#subChk')) $('#subChk').onclick = async () => { $('#subMsg').textContent = '확인 중… (Claude에게 짧게 물어보는 중, 최대 1분)'; try { const r = await (await api('/api/claude/check')).json(); $('#subMsg').innerHTML = r.ok ? `<span class="ok">연결됨 · 로그인 확인 · ${esc(r.version)}</span>` : `<span class="bad">${esc(r.error)}</span>${r.version ? '' : ' — [준비 방법]을 확인하세요'}`; } catch (e) { $('#subMsg').textContent = '확인 실패'; } };
+    if ($('#subChk')) $('#subChk').onclick = async () => { $('#subMsg').textContent = '확인 중… (Claude에게 짧게 물어보는 중, 최대 1분)'; try { const r = await (await api('/api/claude/check')).json(); $('#subMsg').innerHTML = r.ok ? `<span class="ok">연결됨 · 로그인 확인 · ${esc(r.version)}</span>` : `<span class="bad">${esc(r.error)}</span>${r.version ? '' : ' — [준비 방법]을 확인하세요'}${/로그인/.test(r.error) ? ' <button class="btn small primary" id="reLogin">로그인 창 열기</button>' : ''}`; if ($('#reLogin')) $('#reLogin').onclick = reLogin; } catch (e) { $('#subMsg').textContent = '확인 실패'; } };
   };
   bindAi();
   bindMobSettings($('#mobSet'));
