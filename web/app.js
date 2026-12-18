@@ -944,7 +944,7 @@ function openRefBulk() {
     <div id="rbBody"></div>
     <div class="note warn" style="margin-top:8px">개인정보 유출 주의: 내용에 학생을 알아볼 수 있는 정보(이름·연락처·건강·가정 형편 등)가 없는지 확인하세요. AI 요청문에 그대로 들어갑니다.</div>
     <div class="row between" style="margin-top:12px"><span class="note" id="rbInfo"></span><div class="row"><button class="btn" data-close>닫기</button><button class="btn primary" id="rbGo" disabled>등록</button></div></div>`, (m, close) => {
-    let plan = null;
+    let plan = null, rep = true;
     const load = (sheets) => {
       const rows = []; let cols = null;
       for (const sh of sheets) for (const b of findBlocks(sh.rows)) {
@@ -977,20 +977,32 @@ function openRefBulk() {
         if (x.name && sname(e.sid) !== x.name) { warn.push(`${who}: 명단에는 “${sname(e.sid)}” → 건너뜀`); continue; }
         ok.push({ e, items: x.items });
       }
-      plan = ok; const nItems = ok.reduce((a, x) => a + x.items.length, 0);
-      const ex = ok[0];
-      $('#rbBody', m).innerHTML = `<h3 style="font-size:14px;margin:12px 0 6px">읽은 내용</h3>
-        <div class="note">자료 열: ${(cols || []).map(c => `<b>${esc(c)}</b>`).join(', ') || '-'} · 학생 ${ok.length}명 · 자료 ${nItems}개</div>
-        ${ex ? `<div class="memo ref" style="margin-top:6px"><span class="c">${esc(hakbun(t.config, ex.e))} ${esc(sname(ex.e.sid))}</span><span class="t">${ex.items.map(i => `<b>${esc(i.title)}</b>: ${esc(i.text.length > 120 ? i.text.slice(0, 120) + '…' : i.text)}`).join('<br>')}</span></div>` : ''}
-        <label style="display:flex;gap:6px;align-items:center;margin-top:10px"><input type="checkbox" id="rbRep" checked> 같은 제목의 자료가 이미 있으면 새 내용으로 바꾸기</label>
-        ${warn.length ? `<details style="margin-top:8px"><summary class="bad">건너뛴 줄 ${warn.length}개</summary><div class="note">${warn.map(esc).join('<br>')}</div></details>` : ''}`;
+      plan = ok;
+      // 가져올 열 고르기 (수정 내역·비고 같은 열은 처음에 꺼 둠)
+      const skipT = /수정|비고|참고\s*사항|메모|확인|체크|점검/;
+      const sel = {}; (cols || []).forEach(c => { sel[c] = !skipT.test(c); });
+      const draw = () => {
+        const use = ok.map(x => ({ e: x.e, items: x.items.filter(i => sel[i.title]) })).filter(x => x.items.length);
+        plan = use; const nItems = use.reduce((a, x) => a + x.items.length, 0); const ex = use[0];
+        $('#rbBody', m).innerHTML = `<h3 style="font-size:14px;margin:12px 0 6px">가져올 열 <small class="muted">— 엑셀 첫 줄의 열 제목이 자료 제목이 됩니다</small></h3>
+          <div class="pill-row">${(cols || []).map((c, i) => `<label><input type="checkbox" data-col="${i}" ${sel[c] ? 'checked' : ''}> ${esc(c)}</label>`).join('')}</div>
+          <div class="note" style="margin-top:6px">학생 ${use.length}명 · 자료 ${nItems}개를 등록합니다.</div>
+          ${ex ? `<h3 style="font-size:14px;margin:14px 0 6px">미리 보기 <small class="muted">— ${esc(hakbun(t.config, ex.e))} ${esc(sname(ex.e.sid))} 학생에게 들어갈 자료</small></h3>
+          <div class="refprev">${ex.items.map(i => `<div class="memo ref"><span class="c">${esc(i.title)}</span><span class="t">${esc(i.text.length > 160 ? i.text.slice(0, 160) + '…' : i.text)}</span></div>`).join('')}</div>` : '<p class="bad">가져올 열을 하나 이상 고르세요.</p>'}
+          <label style="display:flex;gap:6px;align-items:center;margin-top:10px"><input type="checkbox" id="rbRep" ${rep ? 'checked' : ''}> 같은 제목의 자료가 이미 있으면 새 내용으로 바꾸기</label>
+          ${warn.length ? `<details style="margin-top:8px"><summary class="bad">건너뛴 줄 ${warn.length}개</summary><div class="note">${warn.map(esc).join('<br>')}</div></details>` : ''}`;
+        $$('[data-col]', m).forEach(cb => cb.onchange = () => { sel[cols[+cb.dataset.col]] = cb.checked; draw(); });
+        $('#rbRep', m).onchange = (e) => { rep = e.target.checked; };
+        $('#rbGo', m).disabled = !use.length;
+      };
+      draw(); return;
       $('#rbGo', m).disabled = !ok.length;
     };
     const fromFile = async (f) => { try { load(await XIO.readAny(f)); } catch (err) { $('#rbBody', m).innerHTML = `<p class="bad">${esc(err.message)}</p>`; } };
     dropify($('#rbdz', m), (fs) => fromFile(fs[0])); $('#rbf', m).onchange = (e) => fromFile(e.target.files[0]);
     $('#rbtB', m).onclick = () => load([{ name: '붙여넣기', rows: XIO.parseDelimited($('#rbt', m).value) }]);
     $('#rbGo', m).onclick = () => {
-      const rp = $('#rbRep', m).checked; let add = 0, upd = 0;
+      const rp = rep; let add = 0, upd = 0;
       for (const { e, items } of plan) {
         const L = (t.refs[e.sid] = t.refs[e.sid] || []);
         for (const it of items) {
