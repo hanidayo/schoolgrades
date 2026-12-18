@@ -1,7 +1,7 @@
 {
   "version": "1.5",
-  "notes": "- [출력 → 메모·세특]: 관찰 메모·과세특 참고자료·세특 초안을 인쇄, PDF, 엑셀(xlsx), 한글(hwpx)로 출력 (학급별·전체)\n- '반별' → '학급별', 전체 성적표도 학급별·전체 고르기\n- 세특 AI 일괄 생성: 진행 창과 오른쪽 아래 진행 표시, 다른 화면에서도 계속 진행, [멈추기]",
+  "notes": "- [출력 → 메모·세특]: 관찰 메모·과세특 참고자료·세특 초안을 인쇄, PDF, 엑셀(xlsx), 한글(hwpx)로 출력 (학급별은 학급마다 파일 하나, 전체는 파일 하나)\n- '반별' → '학급별', 전체 성적표도 학급별·전체 고르기\n- 세특 AI 일괄 생성: 진행 창과 오른쪽 아래 진행 표시, 다른 화면에서도 계속 진행, [멈추기]",
   "exe": "https://raw.githubusercontent.com/hanidayo/schoolgrades/main/release/schoolgrades.exe",
-  "sha256": "98e552c80b53663144efa7eb1002f8ad55b5af074627a7524f49ca4b8264a0ae",
+  "sha256": "e669dee41fa068433ceb6fd831f2d95c84a63752260e55afc79208653925e45f",
   "page": "https://github.com/hanidayo/schoolgrades"
 }
