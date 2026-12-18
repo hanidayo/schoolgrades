@@ -10,9 +10,10 @@
 .nav svg{flex:0 0 auto}
 .side .grow{flex:1}
 .side .foot{font-size:12px;color:var(--muted);text-align:center;padding-top:6px;line-height:1.6}
-.listcol{width:290px;flex:0 0 290px;padding:18px 14px;display:flex;flex-direction:column;gap:12px;position:sticky;top:20px;height:calc(100vh - 40px)}
+.listcol{width:350px;flex:0 0 350px;padding:18px 14px;display:flex;flex-direction:column;gap:12px;position:sticky;top:20px;height:calc(100vh - 40px)}
 .listcol .items{overflow:auto;flex:1;display:flex;flex-direction:column;gap:3px;padding:4px 2px}
 .it{display:flex;justify-content:space-between;align-items:center;padding:9px 12px;border-radius:16px;cursor:pointer;gap:6px;border:0;background:transparent;font:inherit;color:inherit;text-align:left;width:100%}
+.it>span{white-space:nowrap}.it>span:last-child{display:flex;gap:4px;flex:none}.it b{white-space:nowrap}
 .it:hover{background:rgba(255,255,255,.6)}
 .it.on{background:var(--card);box-shadow:5px 5px 12px rgba(140,150,190,.38),-4px -4px 10px rgba(255,255,255,.9)}
 .it .hb{color:var(--muted);margin-right:8px;font-variant-numeric:tabular-nums}
