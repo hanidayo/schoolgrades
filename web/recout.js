@@ -10,7 +10,7 @@ function recBody(t, cls) {
     <div style="margin-top:10px">${splitSeg('rsplit')}</div>
     <div class="pill-row" style="margin-top:10px"><label><input type="checkbox" id="rEmpty"> 내용이 없는 학생도 넣기</label><label><input type="checkbox" id="rPage"> 인쇄·PDF에서 학생마다 새 쪽</label></div>
     <div class="row" style="margin-top:14px;flex-wrap:wrap"><button class="btn primary" id="rPrint">인쇄</button><button class="btn" id="rPdf">PDF 파일</button><button class="btn" id="rXlsx">엑셀 (xlsx)</button><button class="btn" id="rHwp">한글 (hwpx)</button></div>
-    <div class="note" style="margin-top:8px">학급별: 인쇄는 학급마다 새 쪽에서 시작하고, PDF·한글은 학급마다 한 파일, 엑셀은 학급마다 한 시트로 만듭니다. 전체: 고른 학급을 모두 하나로 묶습니다.<br>한글 파일은 <b>.hwpx</b>(한글 2014 이상)로 만듭니다. .hwp가 필요하면 한글에서 [다른 이름으로 저장 → 한글 문서(*.hwp)]를 고르세요.</div>
+    <div class="note" style="margin-top:8px">학급별: 인쇄는 학급마다 새 쪽에서 시작하고, PDF·엑셀·한글은 학급마다 파일 하나씩 만듭니다. 전체: 고른 학급을 모두 하나로 묶습니다.<br>한글 파일은 <b>.hwpx</b>(한글 2014 이상)로 만듭니다. .hwp가 필요하면 한글에서 [다른 이름으로 저장 → 한글 문서(*.hwp)]를 고르세요.</div>
     <div class="note warn" style="margin-top:8px">개인정보 주의: 출력물에는 학생 이름과 메모·세특이 그대로 들어갑니다. 파일을 보관·전송할 때 주의하세요.</div></section>`;
 }
 function bindRecOut(t) {
@@ -79,9 +79,8 @@ function recXlsx(t, gs, o) {
     if (o.inc.includes('draft')) a.push({ v: r.draft, s: 'w' }, { v: r.draft ? neisBytes(r.draft) : '', s: r.draft ? 'n' : 't' });
     return a;
   };
-  const sheets = gs.map(g => ({ name: g.key, rows: [head, ...g.rows.map(rowOf)], headerRows: 1, cols }));
-  const name = o.split === 'all' ? recFile(t, gs[0], o, 'xlsx') : `${t.year}-${t.sem}_${t.config.subject}_학급별_${recHead(o).replace(/ · /g, '·').replace(/ /g, '')}.xlsx`;
-  download(name, XIO.writeXlsx(sheets));
+  // 학급별이면 학급마다 파일 하나, 전체면 파일 하나
+  gs.forEach((g, i) => setTimeout(() => download(recFile(t, g, o, 'xlsx'), XIO.writeXlsx([{ name: g.key, rows: [head, ...g.rows.map(rowOf)], headerRows: 1, cols }])), i * (API ? 50 : 400)));
 }
 
 /* ---------- 한글 (HWPX) ---------- */
