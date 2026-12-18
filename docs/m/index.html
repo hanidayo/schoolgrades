@@ -173,6 +173,9 @@ const uid = (p = 'x') => p + Math.random().toString(36).slice(2, 9) + Date.now()
 const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const clone = (o) => JSON.parse(JSON.stringify(o));
 const r6 = (x) => Math.round(x * 1e6) / 1e6;
+const basisDec = (b) => b === 'rounded2' ? 2 : b === 'rounded1' ? 1 : 0;
+// 석차는 합계를 소수 셋째 자리에서 반올림한 소수 둘째 자리로 낸다 (예전 기본값 '반올림 정수'를 한 번 고쳐 줌)
+function fixRankBasis(cfg) { cfg.round = cfg.round || {}; if (!cfg.round.rk2) { if (!cfg.round.rankBasis || cfg.round.rankBasis === 'rounded0') cfg.round.rankBasis = 'rounded2'; cfg.round.rk2 = 1; } }
 function roundN(x, d) { if (x == null) return null; const f = Math.pow(10, d); return Math.round(r6(x) * f + 1e-9) / f; }
 function fmt(x, d = 2) { if (x == null || isNaN(x)) return '-'; const v = roundN(x, d); return Number.isInteger(v) ? String(v) : v.toFixed(d).replace(/0+$/, '').replace(/\.$/, ''); }
 function num(v) { if (v == null || v === '') return null; if (typeof v === 'number') return v; const s = String(v).trim(); if (s === '') return null; const n = +s; return isNaN(n) ? null : n; }
@@ -199,7 +202,7 @@ function defaultConfig() {
     perfRatio: 40,
     cutoffs: { A: 90, B: 80, C: 70, D: 60 }, cutoffsExam: {}, minLevel: { on: false, pct: 40 },
     rankCuts: [10, 34, 66, 90],
-    round: { decimals: 1, gradeBasis: 'rounded0', rankBasis: 'rounded0' },
+    round: { decimals: 1, gradeBasis: 'rounded0', rankBasis: 'rounded2', rk2: 1 },
     student: { show: {}, notice: '점수에 이의가 있으면 확인 기간 안에 담당 교사에게 알려 주세요.' }
   };
 }
@@ -262,7 +265,7 @@ const isExcluded = (st) => !!(st && STATUS_EXCLUDE.includes(st.type));
 
 /* --- 학기 전체 계산 --- */
 function computeTerm(term) {
-  const cfg = term.config; const res = {};
+  const cfg = term.config; const res = {}; fixRankBasis(cfg);
   const perfMax = cfg.areas.reduce((a, x) => a + (+x.max || 0), 0);
   for (const e of term.roster) {
     const sc = term.scores[e.sid] || {};
@@ -276,7 +279,7 @@ function computeTerm(term) {
     const any = areas.some(a => a.score != null) || exams.some(x => x.raw != null);
     const total = r6(perfConv + exams.reduce((s, x) => s + (x.conv || 0), 0));
     const complete = perfOk && examsOk && !areas.some(a => a.incomplete);
-    const basis = (b) => b === 'raw' ? total : roundN(total, b === 'rounded1' ? 1 : 0);
+    const basis = (b) => b === 'raw' ? total : roundN(total, basisDec(b));
     const r = { sid: e.sid, cls: e.cls, no: e.no, hb: hakbun(cfg, e), status: st ? st.type : '', excluded: isExcluded(st), areas, perfSum: r6(perfSum), perfMax, perfConv: r6(perfConv), perfOk, exams, examsOk, any, total, totalR: roundN(total, cfg.round.decimals), complete };
     if (complete && !r.excluded) {
       const g = basis(cfg.round.gradeBasis);
@@ -328,7 +331,7 @@ function achFor(term, R, basis) {
   Object.values(R).forEach(r => {
     if (r.excluded) return;
     let v, max;
-    if (basis === 'total') { if (!r.complete) return; v = cfg.round.gradeBasis === 'raw' ? r.total : roundN(r.total, cfg.round.gradeBasis === 'rounded1' ? 1 : 0); max = 100; }
+    if (basis === 'total') { if (!r.complete) return; v = cfg.round.gradeBasis === 'raw' ? r.total : roundN(r.total, basisDec(cfg.round.gradeBasis)); max = 100; }
     else { const x = r.exams.find(e => 'ex:' + e.key === basis); if (!x || x.raw == null || x.absent) return; v = x.raw; max = x.max; }
     const g = gradeOf(v, c, letters); map[r.sid] = g; counts[g]++; N++;
     if (ml.on && !isMiddle() && v / max * 100 < +ml.pct - 1e-9) under++;

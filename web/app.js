@@ -90,7 +90,7 @@ function migrate() {
   DB.students = DB.students || {};
   DB.terms.forEach(t => {
     const c = t.config;
-    c.round = Object.assign({}, d.round, c.round || {}); c.student = Object.assign({ show: {}, seconds: 60 }, d.student, c.student || {});
+    c.round = Object.assign({}, d.round, { rk2: 0 }, c.round || {}); fixRankBasis(c); c.student = Object.assign({ show: {}, seconds: 60 }, d.student, c.student || {});
     c.student.show = c.student.show || {};
     c.cutoffs = c.cutoffs || d.cutoffs; c.cutoffsExam = c.cutoffsExam || {}; c.exams.forEach(x => { if (!c.cutoffsExam[x.key]) c.cutoffsExam[x.key] = Object.assign({}, c.cutoffs); }); c.minLevel = Object.assign({ on: false, pct: 40 }, c.minLevel || {}); c.achScale = +c.achScale === 3 ? 3 : 5; c.rankCuts = RANK_CUTS_FIXED.slice(); if (c.subjectNeis === '과목(학점)' || c.subjectNeis === c.subject) c.subjectNeis = ''; c.seteukContext = c.seteukContext || '';
     t.scores = t.scores || {}; t.status = t.status || {}; t.absent = t.absent || {}; t.roster = t.roster || []; t.seteuk = t.seteuk || {};
@@ -1013,7 +1013,7 @@ function renderSettings() {
     <div class="note">${API ? '자료는 프로그램 옆 <b>성적확인_자료</b> 폴더에 저장됩니다(인터넷으로 전송되지 않음). 매일 자동 백업이 <b>백업</b> 폴더에 최근 30일치 남습니다. [모든 자료 지우기] 뒤에도 그 폴더의 자동 백업은 남으니, 완전히 지우려면 백업 폴더도 지우세요.' : '자료는 이 브라우저 안에만 저장됩니다(인터넷으로 전송되지 않음). 브라우저 기록 삭제 시 함께 지워질 수 있으니 주기적으로 백업하세요.'} ${KEY ? '백업 파일도 같은 비밀번호로 암호화됩니다.' : ''}</div></div>`;
   bindSettings();
 }
-function basisOpts(v) { return [['rounded0', '합계 반올림 정수'], ['rounded1', '합계 소수 첫째 자리'], ['raw', '반올림 없이']].map(([k, n]) => `<option value="${k}" ${v === k ? 'selected' : ''}>${n}</option>`).join(''); }
+function basisOpts(v) { return [['rounded2', '합계 소수 둘째 자리 (셋째 자리에서 반올림)'], ['rounded1', '합계 소수 첫째 자리'], ['rounded0', '합계 반올림 정수'], ['raw', '반올림 없이']].map(([k, n]) => `<option value="${k}" ${v === k ? 'selected' : ''}>${n}</option>`).join(''); }
 function areaEditor(a, i) {
   const P = `T.config.areas.${i}`;
   let body = '';
