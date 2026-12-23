@@ -1,7 +1,7 @@
 {
-  "version": "1.5",
-  "notes": "- [출력 → 메모·세특]: 관찰 메모·과세특 참고자료·세특 초안을 인쇄, PDF, 엑셀(xlsx), 한글(hwpx)로 출력 (학급별은 학급마다 파일 하나, 전체는 파일 하나)\n- '반별' → '학급별', 전체 성적표도 학급별·전체 고르기\n- 세특 AI 일괄 생성: 진행 창과 오른쪽 아래 진행 표시, 다른 화면에서도 계속 진행, [멈추기]",
+  "version": "1.6",
+  "notes": "- [성적 향상자]: 두 시점(중간·기말·수행평가 합계·학기말 환산, 학기간·학년간)을 비교해 많이 오른 학생 찾기\n- 기준: 점수(100점 환산) · 석차 백분율 · 석차등급, 향상 폭·학급으로 거르기, 엑셀 저장\n- 바로 고르기: 중간→기말, 지난 학기→이번 학기, 작년→올해",
   "exe": "https://raw.githubusercontent.com/hanidayo/schoolgrades/main/release/schoolgrades.exe",
-  "sha256": "e669dee41fa068433ceb6fd831f2d95c84a63752260e55afc79208653925e45f",
+  "sha256": "e051ea644f52e72ec9a3875db1d0c07bd31f3ed17a6ded6d966b1895234077a4",
   "page": "https://github.com/hanidayo/schoolgrades"
 }
