@@ -232,3 +232,6 @@ table.grid.stgrid td{padding:4px 8px}
 .bulkchip{position:fixed;right:22px;bottom:22px;z-index:900;width:300px;padding:14px 16px;border-radius:22px;background:var(--card,#F4F6FC);box-shadow:8px 8px 22px rgba(120,130,180,.35),-6px -6px 16px rgba(255,255,255,.9);font-size:13.5px}
 .bulkchip .bt{display:flex;justify-content:space-between;align-items:center}.bulkchip .bn{color:var(--muted);font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 @media print{.bulkchip{display:none!important}}
+.gpicks{display:flex;align-items:stretch;gap:12px;flex-wrap:wrap}.gpick{flex:1;min-width:280px;display:flex;flex-direction:column;gap:8px;padding:14px 16px;border-radius:20px;background:rgba(255,255,255,.55);box-shadow:inset 3px 3px 8px rgba(120,130,180,.18),inset -3px -3px 8px rgba(255,255,255,.8)}
+.gpick b{font-size:14px}.garrow{align-self:center;font-size:26px;color:var(--acc,#5B74F0);font-weight:700}
+table.gtbl th{cursor:default}table.gtbl td b{font-size:15px}

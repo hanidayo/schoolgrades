@@ -21,6 +21,7 @@ html = f'''<!DOCTYPE html>
 <script>{r('subject.js')}</script>
 <script>{r('hwpxbase.js')}</script>
 <script>{r('recout.js')}</script>
+<script>{r('growth.js')}</script>
 </body></html>'''
 (ROOT / 'launcher' / 'app.html').write_text(html, encoding='utf-8')
 print('launcher/app.html', len(html))

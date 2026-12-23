@@ -135,6 +135,7 @@ async function lockNow() { await persist(); DB = null; KEY = null; app().innerHT
 const ICON = {
   view: '<circle cx="11" cy="11" r="7"></circle><path d="m20 20-4-4"></path>',
   counsel: '<rect x="3" y="3" width="8" height="10" rx="2"></rect><rect x="13" y="3" width="8" height="6" rx="2"></rect><rect x="13" y="11" width="8" height="10" rx="2"></rect><rect x="3" y="15" width="8" height="6" rx="2"></rect>',
+  growth: '<path d="M3 17l6-6 4 4 8-8"></path><path d="M15 7h6v6"></path>',
   input: '<rect x="3" y="3" width="18" height="18" rx="4"></rect><path d="M3 9h18M9 3v18"></path>',
   output: '<path d="M6 9V3h12v6"></path><rect x="3" y="9" width="18" height="8" rx="2"></rect><path d="M7 14h10v7H7z"></path>',
   memo: '<path d="M4 20h4L19 9l-4-4L4 16z"></path>',
@@ -142,7 +143,7 @@ const ICON = {
   subject: '<path d="M4 5a2 2 0 0 1 2-2h12v16H6a2 2 0 0 0-2 2z"></path><path d="M4 21V5M8 7h6M8 11h6"></path>',
   settings: '<circle cx="12" cy="12" r="3"></circle><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"></path>'
 };
-const TABS = [['view', '전체 성적 조회'], ['counsel', '학생별 조회'], ['input', '성적 입력'], ['output', '출력'], ['memo', '메모·세특'], ['check', '학생 확인'], ['subject', '과목 설정'], ['settings', '설정']];
+const TABS = [['view', '전체 성적 조회'], ['counsel', '학생별 조회'], ['growth', '성적 향상자'], ['input', '성적 입력'], ['output', '출력'], ['memo', '메모·세특'], ['check', '학생 확인'], ['subject', '과목 설정'], ['settings', '설정']];
 const svg = (p, s = 20) => `<svg aria-hidden="true" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`;
 function renderApp() {
   const t = T(); const withList = UI.tab === 'memo' && t.roster.length;
@@ -174,7 +175,7 @@ function renderApp() {
     const nl = document.querySelector('#lc .items'); UI._lcKey = t.id + '|' + UI.cls;
     if (nl) { if (keepTop != null) nl.scrollTop = keepTop; const on = nl.querySelector('.it.on'); if (on) { const a = on.offsetTop - nl.offsetTop, h = on.offsetHeight; if (a < nl.scrollTop || a + h > nl.scrollTop + nl.clientHeight) nl.scrollTop = a - nl.clientHeight / 2 + h / 2; } }
   }
-  ({ view: renderView, counsel: renderCounsel, input: renderInput, output: renderOutput, memo: renderMemo, check: renderCheck, subject: renderSubject, settings: renderSettings })[UI.tab]();
+  ({ view: renderView, counsel: renderCounsel, growth: renderGrowth, input: renderInput, output: renderOutput, memo: renderMemo, check: renderCheck, subject: renderSubject, settings: renderSettings })[UI.tab]();
 }
 function ensureSel() {
   const t = T(), list = rosterSorted(t); if (!list.length) return null;
