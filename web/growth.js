@@ -69,7 +69,7 @@ function renderGrowth() {
   const sameScale = G.a.item === G.b.item || (G.a.item.startsWith('ex:') && G.b.item.startsWith('ex:'));
   m.innerHTML = pageHead('성적 향상자', `<button class="btn small" id="gX" ${rows.length ? '' : 'disabled'}>엑셀로 저장</button>`, '두 시점의 성적을 비교해 많이 오른 학생을 찾습니다 · 두 곳 모두에 있는 학생만 비교 · 결시·학적변동(제외) 학생은 빠짐') + `
     <section class="clay panel">
-      ${presets.length ? `<div class="pill-row" style="margin-bottom:10px"><span class="muted" style="margin-right:4px">바로 고르기</span>${presets.map((p, i) => `<button class="btn small" data-gp="${i}">${esc(p[0])}</button>`).join('')}</div>` : ''}
+      ${presets.length ? `<div class="row" style="margin-bottom:12px;align-items:center;gap:8px;flex-wrap:wrap"><span class="muted" style="margin-right:4px;line-height:1">바로 고르기</span>${presets.map((p, i) => `<button class="btn small" data-gp="${i}">${esc(p[0])}</button>`).join('')}</div>` : ''}
       <div class="gpicks">${pick('a')}<div class="garrow">→</div>${pick('b')}</div>
       <div class="row" style="margin-top:12px;flex-wrap:wrap;gap:14px">
         <div class="seg dent">${[['score', '점수 (100점 환산)'], ...(isMiddle() ? [] : [['pct', '석차 백분율'], ['rel', '석차등급']])].map(([v, n]) => `<button data-gb="${v}" class="${G.basis === v ? 'on' : ''}">${n}</button>`).join('')}</div>
