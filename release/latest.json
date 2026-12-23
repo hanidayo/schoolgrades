@@ -2,6 +2,6 @@
   "version": "1.6",
   "notes": "- [성적 향상자]: 두 시점(중간·기말·수행평가 합계·학기말 환산, 학기간·학년간)을 비교해 많이 오른 학생 찾기\n- 기준: 점수(100점 환산) · 석차 백분율 · 석차등급, 향상 폭·학급으로 거르기, 엑셀 저장\n- 바로 고르기: 중간→기말, 지난 학기→이번 학기, 작년→올해",
   "exe": "https://raw.githubusercontent.com/hanidayo/schoolgrades/main/release/schoolgrades.exe",
-  "sha256": "e051ea644f52e72ec9a3875db1d0c07bd31f3ed17a6ded6d966b1895234077a4",
+  "sha256": "2d3b7597247cb5cf328daee894de464b9c5e466604c36880bd7472cfc16eff09",
   "page": "https://github.com/hanidayo/schoolgrades"
 }
