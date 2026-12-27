@@ -161,7 +161,7 @@ function renderApp() {
       <button class="ibtn" id="helpB" title="사용 설명서" aria-label="사용 설명서">${svg('<circle cx="12" cy="12" r="9"></circle><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6V14"></path><path d="M12 17.5h.01"></path>', 17)}</button>
       ${API ? `<button class="ibtn" id="updC" title="업데이트 확인" aria-label="업데이트 확인">${svg('<path d="M21 12a9 9 0 1 1-2.6-6.4"></path><path d="M21 3v6h-6"></path>', 17)}</button>` : ''}
       ${KEY ? `<button class="ibtn" id="lockBtn" title="잠그기" aria-label="잠그기">${svg('<rect x="4" y="11" width="16" height="10" rx="2"></rect><path d="M8 11V7a4 4 0 0 1 8 0v4"></path>', 17)}</button>` : ''}
-    </div><div class="ver">v${APP_VERSION} · 만든 사람 ${APP_AUTHOR}</div><div class="ver" id="savestate"></div></div>
+    </div><div class="ver" id="verTap">v${APP_VERSION} · 만든 사람 ${APP_AUTHOR}</div><div class="ver" id="savestate"></div></div>
   </aside>${withList ? '<section class="clay listcol" id="lc"></section>' : ''}<div class="content" id="main"></div></div>`;
   $('#termSel').onchange = (e) => { if (e.target.value === '__add') { e.target.value = t.id; addSubject(); return; } const prevSid = UI.sid; DB.currentTermId = e.target.value; UI.cls = null; UI.sid = T().roster.some(x => x.sid === prevSid) ? prevSid : null; save(); renderApp(); };
   $$('.nav').forEach(b => b.onclick = () => { UI.tab = b.dataset.tab; renderApp(); });
@@ -1127,6 +1127,7 @@ function renderSettings() {
     <span class="note">${isMiddle() ? '중학교: 성취도는 A~E 고정 기준(90·80·70·60%)으로 매기고, 분할점수·석차·석차등급은 쓰지 않습니다.' : '고등학교: 과목마다 성취도 단계(5단계·3단계)·분할점수·최성보를 정하고 석차등급(5등급)을 계산합니다.'}</span></div></div>
   <div class="clay panel" id="aiPanel"><h3>세특 AI</h3>${aiPanel(cfg)}</div>
   <div class="clay panel" id="mobSet"><h3>모바일 (휴대폰·태블릿로 보내기)</h3>${mobSettingsHTML()}</div>
+  ${DB.settings.my && DB.settings.my.unlocked ? `<div class="clay panel" id="mySet"><h3>내 모바일 앱 <small>나만 쓰기 · 내 서버(M6) · 기한 없이 보관</small></h3>${mySettingsHTML()}</div>` : ''}
   <div class="clay panel" id="secPanel"><h3>보안 — 교사 비밀번호 ${KEY ? '<small class="ok">설정됨 · 자료 암호화 중</small>' : '<small class="bad">없음</small>'}</h3>
     <div class="row"><input type="password" id="pw1" placeholder="새 비밀번호 (8자 이상)" autocomplete="new-password"><span id="pwStr" class="pwstr"></span><input type="password" id="pw2" placeholder="한 번 더" autocomplete="new-password"><button class="btn primary" id="pwSet">${KEY ? '비밀번호 바꾸기' : '비밀번호 정하기'}</button>${KEY ? '<button class="btn danger" id="pwOff">암호화 해제</button>' : ''}</div>
     <div class="note">${KEY ? '성적·메모가 비밀번호로 암호화되어 저장되고, 프로그램을 열 때마다 비밀번호를 묻습니다.' : API ? '비밀번호가 없어도 성적 파일은 <b>이 컴퓨터의 Windows 계정으로 잠가</b> 저장합니다. 파일만 복사해 다른 컴퓨터나 다른 계정에서 열면 읽을 수 없습니다. 같은 계정으로 로그인한 사람까지 막으려면 비밀번호를 정하세요.' : '비밀번호를 정하면 이 브라우저에 저장되는 성적·메모가 암호화됩니다.'} 비밀번호를 잊으면 복구할 수 없으니 백업 파일을 꼭 받아 두세요.</div></div>
@@ -1193,6 +1194,7 @@ function bindSettings() {
   };
   bindAi();
   bindMobSettings($('#mobSet'));
+  bindMySettings($('#mySet'));
   $('#pw1').oninput = (ev) => { const v = ev.target.value, el = $('#pwStr'); if (!v) { el.textContent = ''; el.className = 'pwstr'; return; } const sc = pwScore(v); el.textContent = ['아주 약함', '약함', '보통', '강함', '아주 강함'][sc]; el.className = 'pwstr s' + sc; };
   $('#pwSet').onclick = async () => {
     const a = $('#pw1').value, b = $('#pw2').value;

@@ -22,6 +22,7 @@ html = f'''<!DOCTYPE html>
 <script>{r('hwpxbase.js')}</script>
 <script>{r('recout.js')}</script>
 <script>{r('growth.js')}</script>
+<script>{r('myserver.js')}</script>
 </body></html>'''
 (ROOT / 'launcher' / 'app.html').write_text(html, encoding='utf-8')
 print('launcher/app.html', len(html))
@@ -47,3 +48,12 @@ mob = f'''<!DOCTYPE html>
 (ROOT / 'docs' / 'm').mkdir(parents=True, exist_ok=True)
 (ROOT / 'docs' / 'm' / 'index.html').write_text(mob, encoding='utf-8')
 print('docs/m/index.html', len(mob))
+
+# 나만 쓰는 모바일 앱 (M6 서버가 GitHub에서 받아 감: docs/my/index.html)
+mobsrc = r('mobile.js').replace("window.addEventListener('hashchange', () => { if (new URLSearchParams(location.hash.slice(1)).get('k')) boot(); });\nboot();", '')
+assert 'boot();' not in mobsrc.splitlines()[-1]
+my = mob.replace('<title>성적 확인 · 모바일</title>', '<title>성적 확인 · 내 모바일</title>').replace(f"<script>{r('mobile.js')}</script>", f"<script>{mobsrc}</script>\n<script>{r('my.js')}</script>")
+assert "r('my.js')" not in my and 'MY_STORE' in my
+(ROOT / 'docs' / 'my').mkdir(parents=True, exist_ok=True)
+(ROOT / 'docs' / 'my' / 'index.html').write_text(my, encoding='utf-8')
+print('docs/my/index.html', len(my))
