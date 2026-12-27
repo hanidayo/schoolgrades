@@ -1,7 +1,7 @@
 {
-  "version": "1.7",
-  "notes": "- 내부 개선과 안정성 향상",
+  "version": "1.8",
+  "notes": "- 프로그램을 두 번 실행하면 새로 켜지 않고 열려 있는 창을 앞으로 가져옴 (두 창에서 자료가 덮어쓰이는 일 방지)",
   "exe": "https://raw.githubusercontent.com/hanidayo/schoolgrades/main/release/schoolgrades.exe",
-  "sha256": "bc08e45e8e0eb819a603f104ea9efe9a26ee75a4feacfd49ee8d7ec989e8bfe1",
+  "sha256": "a945f4b2d18e5902f458c1fc9f1d210c903bdda91af81dc6243bb8a2b3668967",
   "page": "https://github.com/hanidayo/schoolgrades"
 }
