@@ -155,3 +155,50 @@ func htmlToPDF(htmlPath, outPath string) error {
 	}
 	return errors.New("PDF 파일이 만들어지지 않았습니다")
 }
+
+// ---------- 중복 실행 막기 ----------
+var singleMutex uintptr
+
+// 이 PC에서 처음 켠 것이면 true. 이미 켜져 있으면 false.
+func acquireSingle() bool {
+	name, _ := syscall.UTF16PtrFromString("Local\\ScoreCheckSingleInstance")
+	h, _, err := kernel32.NewProc("CreateMutexW").Call(0, 0, uintptr(unsafe.Pointer(name)))
+	if h == 0 {
+		return true
+	}
+	if errno, ok := err.(syscall.Errno); ok && errno == 183 { // ERROR_ALREADY_EXISTS
+		syscall.CloseHandle(syscall.Handle(h))
+		return false
+	}
+	singleMutex = h
+	return true
+}
+
+// 이미 열려 있는 '성적 확인' 창을 앞으로 가져온다
+func focusExisting() bool {
+	user32 := syscall.NewLazyDLL("user32.dll")
+	getText := user32.NewProc("GetWindowTextW")
+	visible := user32.NewProc("IsWindowVisible")
+	var found uintptr
+	cb := syscall.NewCallback(func(hwnd, _ uintptr) uintptr {
+		if v, _, _ := visible.Call(hwnd); v == 0 {
+			return 1
+		}
+		buf := make([]uint16, 256)
+		n, _, _ := getText.Call(hwnd, uintptr(unsafe.Pointer(&buf[0])), 256)
+		if n > 0 && syscall.UTF16ToString(buf[:n]) == "성적 확인" {
+			found = hwnd
+			return 0
+		}
+		return 1
+	})
+	user32.NewProc("EnumWindows").Call(cb, 0)
+	if found == 0 {
+		return false
+	}
+	if ic, _, _ := user32.NewProc("IsIconic").Call(found); ic != 0 {
+		user32.NewProc("ShowWindow").Call(found, 9) // SW_RESTORE
+	}
+	user32.NewProc("SetForegroundWindow").Call(found)
+	return true
+}

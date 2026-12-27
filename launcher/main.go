@@ -161,9 +161,33 @@ func main() {
 		fatal(err.Error())
 		return
 	}
-	// 이미 실행 중이면 그 창을 다시 연다
+	// 중복 실행 막기: 이미 켜져 있으면 그 창을 앞으로 가져오고 끝낸다
 	lock := filepath.Join(dataDir, ".running")
-	if b, err := os.ReadFile(lock); err == nil {
+	if !acquireSingle() {
+		for i := 0; i < 24; i++ { // 먼저 켠 쪽 창이 막 뜨는 중일 수 있음
+			if focusExisting() {
+				return
+			}
+			time.Sleep(250 * time.Millisecond)
+		}
+		// 창은 닫았지만 프로그램이 아직 정리 중이면 그 창을 다시 연다
+		if b, err := os.ReadFile(lock); err == nil {
+			var info struct{ URL, Token string }
+			if json.Unmarshal(b, &info) == nil && info.URL != "" {
+				req, _ := http.NewRequest("GET", strings.Split(info.URL, "/?")[0]+"/api/ping", nil)
+				req.Header.Set("X-Token", info.Token)
+				c := http.Client{Timeout: 2 * time.Second}
+				if res, err := c.Do(req); err == nil && res.StatusCode == 200 {
+					res.Body.Close()
+					openWindow(info.URL, false)
+					return
+				}
+			}
+		}
+		fatal("성적 확인이 이미 실행 중입니다.\n작업 표시줄에서 '성적 확인' 창을 찾아 주세요.")
+		return
+	}
+	if b, err := os.ReadFile(lock); err == nil && false {
 		var info struct{ URL, Token string }
 		if json.Unmarshal(b, &info) == nil && info.URL != "" {
 			req, _ := http.NewRequest("GET", strings.Split(info.URL, "/?")[0]+"/api/ping", nil)

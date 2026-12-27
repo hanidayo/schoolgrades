@@ -17,6 +17,9 @@ func openConsole(name string, args ...string) error { return exec.Command(name, 
 
 func hideWindow(cmd *exec.Cmd) {}
 
+func acquireSingle() bool { return true }
+func focusExisting() bool { return false }
+
 func htmlToPDF(htmlPath, outPath string) error {
 	return fmt.Errorf("PDF 저장은 윈도우에서만 됩니다")
 }

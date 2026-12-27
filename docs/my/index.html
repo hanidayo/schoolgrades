@@ -790,13 +790,33 @@ loadS = function () { try { return JSON.parse(localStorage.getItem(MY_STORE)); }
 saveS = function () { try { localStorage.setItem(MY_STORE, JSON.stringify(S)); } catch (e) { toast('기기 저장 공간이 부족합니다'); } };
 wipe = function (msg) { localStorage.removeItem(MY_STORE); S = null; KRAW = null; PKG = null; EDITS = []; ML = null; MYTOK = ''; home(msg); };
 const myFetchM = async (p, opt = {}) => { const r = await fetch(p, { ...opt, cache: 'no-store', headers: { 'X-SG-Token': MYTOK, ...(opt.headers || {}) } }); if (!r.ok && r.status !== 304) { let m = ''; try { m = (await r.json()).error; } catch (e) { } throw new Error(m || `서버 응답 ${r.status}`); } return r; };
+const isStandalone = () => navigator.standalone === true || (window.matchMedia && matchMedia('(display-mode: standalone)').matches);
+const linkHash = () => `t=${encodeURIComponent(MYTOK)}&k=${b64u.enc(KRAW)}`;
+let stripLater = false;
+// 홈 화면 앱은 사파리와 저장 공간이 따로라서, 추가하기 전에 연결 정보를 주소에 잠깐 담아 둔다
+function homePrep() {
+  history.replaceState(null, '', location.pathname + '#' + linkHash()); stripLater = true;
+  const bg = document.createElement('div'); bg.className = 'pop-bg';
+  bg.innerHTML = `<div class="clay pop"><h2 class="h">홈 화면에 추가하기</h2>
+    <p class="note">준비됐습니다. 지금 사파리 아래쪽 <b>공유 버튼(□↑) → 홈 화면에 추가</b>를 누르세요.<br>홈 화면의 아이콘을 처음 열면 PIN을 한 번 더 정합니다. 그다음부터는 아이콘으로 바로 쓰면 됩니다.</p>
+    <p class="note">안 되면: 홈 화면 앱에서 [연결 코드 붙여넣기]를 누르고, 아래 [연결 코드 복사]로 복사한 코드를 붙여넣으세요.</p>
+    <div class="row" style="margin-top:12px"><button class="btn" id="hpCopy">연결 코드 복사</button><div class="spacer"></div><button class="btn primary" id="hpOk">확인</button></div></div>`;
+  document.body.appendChild(bg);
+  $('#hpOk', bg).onclick = () => bg.remove();
+  $('#hpCopy', bg).onclick = async () => { try { await navigator.clipboard.writeText(linkHash()); toast('복사했습니다. 다른 사람에게 보내지 마세요'); } catch (e) { toast('복사하지 못했습니다'); } };
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && stripLater) { setTimeout(() => { history.replaceState(null, '', location.pathname); stripLater = false; }, 1500); } });
 const termName = (t) => `${t.year}-${t.sem}학기 ${t.config.subject}`;
 
 boot = async function () {
   if (!window.crypto || !crypto.subtle) { root().innerHTML = '<div class="clay lock"><h2 class="h">지원하지 않는 브라우저</h2><p class="note">사파리 또는 크롬 최신 버전으로 열어 주세요.</p></div>'; return; }
   S = loadS();
   const h = new URLSearchParams(location.hash.slice(1));
-  if (h.get('t') && h.get('k')) { history.replaceState(null, '', location.pathname); await mySetup(h.get('t'), h.get('k')); return; }
+  if (h.get('t') && h.get('k')) {
+    history.replaceState(null, '', location.pathname);
+    if (S && S.kh && S.kh === await CRYPTO.sha(h.get('t') + '|' + h.get('k'))) { lockScreen(); return; } // 홈 화면 아이콘으로 다시 연 경우
+    await mySetup(h.get('t'), h.get('k')); return;
+  }
   if (S) lockScreen(); else home();
 };
 home = function (msg) {
@@ -804,7 +824,14 @@ home = function (msg) {
     <div class="logo"><img src="${ICON}" alt="" width="56" height="56"><div><h1 class="h">성적 확인 · 내 모바일</h1><div class="note">나만 쓰는 성적 보기 앱</div></div></div>
     ${msg ? `<div class="banner">${esc(msg)}</div>` : ''}
     <p class="note" style="margin-top:14px">PC 프로그램의 <b>[설정 → 내 모바일 앱 → 휴대폰 연결 QR]</b>을 이 기기 카메라로 찍으면 연결됩니다. 처음 한 번만 하면 됩니다.</p>
-    <p class="note" style="margin-top:10px">성적은 이 기기 안에 암호화되어 저장되고, 기한 없이 남습니다. 사파리 <b>공유 → 홈 화면에 추가</b>로 앱처럼 쓰세요.</p></div></div>`;
+    <p class="note" style="margin-top:10px">성적은 이 기기 안에 암호화되어 저장되고, 기한 없이 남습니다.</p>
+    ${isStandalone() ? '<button class="btn primary big" id="paste" style="width:100%;margin-top:12px">연결 코드 붙여넣기</button><p class="note" style="margin-top:6px">사파리에서 연결한 뒤 [메뉴 → 홈 화면에 추가 준비 → 연결 코드 복사]로 복사한 코드를 붙여넣으세요.</p>' : ''}</div></div>`;
+  if ($('#paste')) $('#paste').onclick = async () => {
+    let v = ''; try { v = await navigator.clipboard.readText(); } catch (e) { }
+    if (!/t=.+&k=/.test(v)) v = await askText('연결 코드', '복사한 연결 코드를 붙여넣으세요'); if (!v) return;
+    const h = new URLSearchParams(v.trim().replace(/^.*#/, '')); if (!h.get('t') || !h.get('k')) { toast('연결 코드가 아닙니다'); return; }
+    await mySetup(h.get('t'), h.get('k'));
+  };
 };
 async function mySetup(tok, k) {
   root().innerHTML = '<div class="mwrap"><div class="clay lock"><h2 class="h">연결하는 중…</h2><p class="note">내 서버에 연결하고 있어요.</p></div></div>';
@@ -816,11 +843,12 @@ async function mySetup(tok, k) {
   const iv = CRYPTO.rand(12); const wk = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, pk, raw);
   KRAW = raw; const key = await keyFromRaw(raw);
   ML = { byTerm: {}, outbox: [], sent: [] };
-  S = { mine: 1, exp: NEVER, title: '내 성적 자료', wk: { s: CRYPTO.b64(s), i: CRYPTO.b64(iv), c: CRYPTO.b64(wk) }, tk: await CRYPTO.enc(key, MYTOK), local: await CRYPTO.enc(key, ML), blob: null, etag: '', termId: '', editCount: 0, sentCount: 0 };
+  S = { mine: 1, exp: NEVER, kh: await CRYPTO.sha(tok + '|' + k), title: '내 성적 자료', wk: { s: CRYPTO.b64(s), i: CRYPTO.b64(iv), c: CRYPTO.b64(wk) }, tk: await CRYPTO.enc(key, MYTOK), local: await CRYPTO.enc(key, ML), blob: null, etag: '', termId: '', editCount: 0, sentCount: 0 };
   saveS();
   await mySync(true);
   if (!PKG) { root().innerHTML = `<div class="mwrap"><div class="clay lock"><h2 class="h">연결됐습니다</h2><p class="note">아직 PC에서 올린 자료가 없습니다. PC 프로그램에서 [지금 올리기]를 누른 뒤 아래를 누르세요.</p><button class="btn primary big" id="rt" style="width:100%;margin-top:10px">다시 받기</button></div></div>`; $('#rt').onclick = () => mySync(true).then(() => PKG && mainView()); return; }
   toast('연결했습니다', 3000); mainView();
+  if (!isStandalone()) setTimeout(() => { if (confirm('홈 화면 아이콘으로 쓰려면 지금 준비할까요?\n(아이폰·아이패드는 홈 화면 앱이 사파리와 따로 저장해서 한 번 더 연결해야 합니다)')) homePrep(); }, 600);
 }
 lockScreen = function () {
   if (!S) return home();
@@ -915,11 +943,13 @@ menu = function () {
     <p class="note">내 성적 자료 · 과목 ${PKG.terms.length}개<br>PC에서 올린 때 ${PKG.created ? new Date(PKG.created).toLocaleString('ko-KR') : '-'}<br>${MYSYNC.err ? `<b class="bad">서버 연결 안 됨: ${esc(MYSYNC.err)}</b>` : `마지막으로 맞춘 때 ${MYSYNC.at ? new Date(MYSYNC.at).toLocaleTimeString('ko-KR') : '-'}`}</p>
     <p class="note">${n ? `<b>보낼 수정 ${n}건</b> — 인터넷이 되면 자동으로 보냅니다. ` : ''}${w ? `PC 반영을 기다리는 수정 ${w}건 (PC 프로그램이 켜져 있으면 1분 안에 반영)` : (n ? '' : '모든 수정이 PC에 반영됐습니다.')}</p>
     <button class="btn primary big" id="mSync" style="width:100%">지금 새로 받기</button>
+    ${isStandalone() ? '' : '<button class="btn big" id="mHome" style="width:100%;margin-top:8px">홈 화면에 추가 준비</button>'}
     <div class="row" style="margin-top:14px"><button class="btn" id="mLock">지금 잠그기</button><button class="btn danger" id="mWipe">이 기기 연결 끊기</button><div class="spacer"></div><button class="btn" id="mClose">닫기</button></div></div>`;
   document.body.appendChild(bg);
   const close = () => bg.remove();
   $('#mClose', bg).onclick = close; bg.addEventListener('mousedown', ev => { if (ev.target === bg) close(); });
   $('#mLock', bg).onclick = () => { close(); lockScreen(); };
+  if ($('#mHome', bg)) $('#mHome', bg).onclick = () => { close(); homePrep(); };
   $('#mSync', bg).onclick = async () => { close(); S.etag = ''; await mySync(true); if (PKG) mainView(); toast(MYSYNC.err ? '받지 못했습니다' : '새로 받았습니다'); };
   $('#mWipe', bg).onclick = () => { if (confirm(`이 기기에 저장된 성적을 지우고 연결을 끊을까요?${n ? `\n보내지 않은 수정 ${n}건도 사라집니다.` : ''}\n(서버와 PC의 자료는 그대로입니다)`)) { close(); wipe('연결을 끊었습니다.'); } };
 };
