@@ -35,7 +35,7 @@ async function myPullApply() {
   MY_QUIET++; try { migrate(); } finally { MY_QUIET--; }
   const m = mySet(); m.dbv = j.v; m.dirty = false;
   await persist();
-  const a = document.activeElement; if (!document.querySelector('.modal-bg') && (!a || !/INPUT|TEXTAREA|SELECT/.test(a.tagName) || IS_MY)) renderApp();
+  const a = document.activeElement; if (IS_MY || (!document.querySelector('.modal-bg') && (!a || !/INPUT|TEXTAREA|SELECT/.test(a.tagName)))) renderApp();
   return true;
 }
 async function mySync(manual) {
@@ -43,6 +43,7 @@ async function mySync(manual) {
   try {
     for (let tries = 0; tries < 3; tries++) {
       const v = (await (await myFetch('/api/db/head')).json()).v; MYS.v = v;
+      if (IS_MY && !m.dbv) { if (v) await myPullApply(); break; } // 아이패드는 처음엔 PC 자료를 받기만 한다
       if (v === m.dbv) { if (m.dirty) { try { await myPush(v); } catch (e) { if (e.status === 409) continue; throw e; } } break; }
       if (v > m.dbv) {
         if (!IS_MY && !m.dbv) { await myPush(v); break; } // PC를 처음 연결: PC 자료가 기준
@@ -58,7 +59,8 @@ async function mySync(manual) {
       await myPush(v); break;
     }
     MYS.err = ''; MYS.at = Date.now(); m.lastAt = MYS.at; m.lastErr = '';
-    if (manual) toast('맞췄습니다');
+    if (IS_MY && !MYS.v) { if (manual) toast('PC에서 아직 올린 자료가 없습니다. PC 프로그램을 켜 두면 곧 받아 옵니다', 6000); clearTimeout(MYS.wait); MYS.wait = setTimeout(() => mySync(), 5000); }
+    else if (manual) toast(IS_MY ? 'PC 자료를 받았습니다' : '맞췄습니다');
   } catch (e) {
     MYS.err = e.message; m.lastErr = e.message;
     if (manual) toast('맞추지 못했습니다: ' + e.message, 5000);
@@ -133,7 +135,8 @@ function bindMySettings(root) {
 const MY_PAIR = (() => { if (!IS_MY) return null; const h = new URLSearchParams(location.hash.slice(1)); return h.get('t') && h.get('k') ? { t: h.get('t'), k: h.get('k') } : null; })();
 let MY_LOADED = false;
 async function myAfterLoad() {
-  if (!IS_MY || !DB || MY_LOADED) return; MY_LOADED = true;
+  if (!IS_MY) { if (DB && myOn()) setTimeout(() => mySync(), 1500); return; }
+  if (!DB || MY_LOADED) return; MY_LOADED = true;
   const m = mySet();
   if (MY_PAIR && !(m.token === MY_PAIR.t && m.k === MY_PAIR.k)) {
     if (m.on && m.dirty && !confirm('이 기기에 아직 맞추지 않은 수정이 있습니다. 새로 연결하면 사라집니다. 계속할까요?')) { /* 그대로 */ }
