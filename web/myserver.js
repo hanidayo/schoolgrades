@@ -180,6 +180,25 @@ function mySetLocalPw() {
     const now = Date.now(); window.__vt = (window.__vt || []).filter(t => now - t < 3000); window.__vt.push(now);
     if (window.__vt.length >= 5) { window.__vt = []; const m = mySet(); m.unlocked = !m.unlocked; quietSave(); toast(m.unlocked ? '[설정]에 내 모바일이 나타났습니다' : '내 모바일 설정을 숨겼습니다'); if (UI.tab === 'settings') renderApp(); }
   });
+  // 아이패드: 사이드바 펼침 → 아이콘만 → 숨김 (누를 때마다 바뀜, 이 기기에 기억)
+  if (IS_MY) {
+    const getSB = () => { try { return localStorage.getItem('sg_sb') || 'full'; } catch (e) { return 'full'; } };
+    const setSB = (v) => { try { localStorage.setItem('sg_sb', v); } catch (e) { } applySB(); };
+    const applySB = () => {
+      const sh = document.querySelector('#app .shell'); const st = getSB();
+      document.querySelectorAll('.sbfab').forEach(x => x.remove());
+      if (!sh) return;
+      sh.classList.toggle('sbmini', st === 'mini'); sh.classList.toggle('sbhide', st === 'hide');
+      const side = sh.querySelector('.side');
+      if (side && !side.querySelector('.sbtog')) { const b = document.createElement('button'); b.className = 'sbtog'; b.title = '사이드바 접기'; b.onclick = () => setSB(getSB() === 'full' ? 'mini' : 'hide'); side.appendChild(b); }
+      const t = side && side.querySelector('.sbtog'); if (t) { t.textContent = st === 'full' ? '«' : '✕'; t.title = st === 'full' ? '아이콘만 보기' : '사이드바 숨기기'; }
+      if (st === 'hide') { const f = document.createElement('button'); f.className = 'sbfab'; f.textContent = '☰'; f.title = '사이드바 펼치기'; f.onclick = () => setSB('full'); document.body.appendChild(f); }
+      if (st === 'mini' && side && !side.querySelector('.sbopen')) { const o = document.createElement('button'); o.className = 'nav sbopen'; o.innerHTML = '<span style="font-size:20px;font-weight:900">»</span>'; o.title = '사이드바 펼치기'; o.onclick = () => setSB('full'); side.insertBefore(o, side.querySelector('.grow')); }
+      if (st !== 'mini') sh.querySelectorAll('.sbopen').forEach(x => x.remove());
+    };
+    const _render = renderApp;
+    renderApp = function () { _render.apply(this, arguments); applySB(); };
+  }
   // 아이패드: 10분 손대지 않으면 잠금
   if (IS_MY) {
     let idle; const bump = () => { clearTimeout(idle); idle = setTimeout(() => { if (DB && KEY) { MY_LOADED = false; lockNow(); } }, 10 * 60000); };

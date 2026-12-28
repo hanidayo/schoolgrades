@@ -235,3 +235,15 @@ table.grid.stgrid td{padding:4px 8px}
 .gpicks{display:flex;align-items:stretch;gap:12px;flex-wrap:wrap}.gpick{flex:1;min-width:280px;display:flex;flex-direction:column;gap:8px;padding:14px 16px;border-radius:20px;background:rgba(255,255,255,.55);box-shadow:inset 3px 3px 8px rgba(120,130,180,.18),inset -3px -3px 8px rgba(255,255,255,.8)}
 .gpick b{font-size:14px}.garrow{align-self:center;font-size:26px;color:var(--acc,#5B74F0);font-weight:700}
 table.gtbl th{cursor:default}table.gtbl td b{font-size:15px}
+/* 사이드바 접기 (내 모바일) */
+.sbtog{position:absolute;top:14px;right:10px;width:30px;height:30px;border-radius:12px;border:0;background:rgba(255,255,255,.7);box-shadow:2px 2px 6px rgba(120,130,180,.25);color:#5B74F0;font-weight:900;font-size:15px;cursor:pointer;line-height:30px;padding:0}
+.side{position:sticky}.shell .side{position:sticky}
+.shell.sbmini .side{width:76px;flex:0 0 76px;padding:56px 8px 14px}
+.shell.sbmini .side .logo>div:not(.mark),.shell.sbmini .side .termrow,.shell.sbmini .side .banner,.shell.sbmini .side .foot2 .ver,.shell.sbmini .side .foot2 .row{display:none}
+.shell.sbmini .side .logo{justify-content:center;padding:0 0 10px}
+.shell.sbmini .nav{font-size:0;justify-content:center;padding:12px 0;gap:0}.shell.sbmini .nav svg{width:22px;height:22px}
+.shell.sbmini .sbtog{right:50%;transform:translateX(50%)}
+.shell.sbhide .side{display:none}
+.sbfab{position:fixed;top:14px;left:14px;z-index:800;width:44px;height:44px;border-radius:16px;border:0;background:var(--card,#F4F6FC);box-shadow:4px 4px 12px rgba(120,130,180,.35),-3px -3px 8px rgba(255,255,255,.9);font-size:20px;color:#5B74F0;cursor:pointer}
+.shell.sbhide{padding-top:68px}
+@media print{.sbtog,.sbfab{display:none!important}}
