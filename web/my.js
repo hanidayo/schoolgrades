@@ -71,6 +71,7 @@ async function mySetup(tok, k) {
   if (!isStandalone()) setTimeout(() => { if (confirm('홈 화면 아이콘으로 쓰려면 지금 준비할까요?\n(아이폰·아이패드는 홈 화면 앱이 사파리와 따로 저장해서 한 번 더 연결해야 합니다)')) homePrep(); }, 600);
 }
 lockScreen = function () {
+  document.querySelectorAll('.pop-bg').forEach(x => x.remove()); // 잠글 때 열려 있던 창은 닫는다
   if (!S) return home();
   KRAW = null; PKG = null; EDITS = []; ML = null; MYTOK = '';
   pinPad('잠금 해제', '내 성적 자료', async (pin, err) => {
@@ -80,9 +81,12 @@ lockScreen = function () {
     } catch (e) { S.fails = (S.fails || 0) + 1; saveS(); if (S.fails >= 10) { wipe('PIN을 10번 틀려 이 기기의 자료를 지웠습니다. PC에서 QR로 다시 연결하세요.'); return; } err(`PIN이 올바르지 않습니다 (${S.fails}/10)`); return; }
     const key = await keyFromRaw(KRAW);
     MYTOK = await CRYPTO.dec(key, S.tk); ML = await CRYPTO.dec(key, S.local);
-    if (S.blob) { await myLoadPkg(S.blob); mainView(); }
-    else root().innerHTML = '<div class="mwrap"><div class="clay lock"><h2 class="h">자료 받는 중…</h2></div></div>';
-    mySync(false);
+    let shown = false;
+    if (S.blob) { try { await myLoadPkg(S.blob); mainView(); shown = true; } catch (e) { S.blob = null; S.etag = ''; } }
+    if (shown) { mySync(false); return; }
+    myWait('자료 받는 중…', '내 서버에서 성적을 받고 있어요.');
+    S.etag = ''; await mySync(false);
+    if (PKG) mainView(); else myWait('자료를 받지 못했습니다', MYSYNC.err ? `서버 연결: ${MYSYNC.err}` : 'PC 프로그램에서 아직 올린 자료가 없습니다. PC 프로그램에서 [지금 올리기]를 누른 뒤 다시 받으세요.', true);
   });
 };
 // 받은 묶음 풀기 + 아직 PC에 반영되지 않은 내 수정 다시 얹기
@@ -99,6 +103,10 @@ async function myLoadPkg(box) {
   PKG.term = pick; S.termId = pick.id; EDITS = ML.byTerm[pick.id] || [];
   await myPersist();
 }
+function myWait(title, msg, retry) {
+  root().innerHTML = `<div class="mwrap"><div class="clay lock"><h2 class="h">${esc(title)}</h2><p class="note">${esc(msg)}</p>${retry ? '<button class="btn primary big" id="rt" style="width:100%;margin-top:12px">다시 받기</button><button class="btn" id="rl" style="width:100%;margin-top:8px">잠그기</button>' : ''}</div></div>`;
+  if (retry) { $('#rt').onclick = async () => { myWait('자료 받는 중…', '내 서버에서 성적을 받고 있어요.'); S.etag = ''; await mySync(false); if (PKG) mainView(); else myWait('자료를 받지 못했습니다', MYSYNC.err ? `서버 연결: ${MYSYNC.err}` : 'PC 프로그램에서 아직 올린 자료가 없습니다.', true); }; $('#rl').onclick = () => lockScreen(); }
+}
 async function myPersist() { if (!KRAW || !ML) return; const key = await keyFromRaw(KRAW); S.local = await CRYPTO.enc(key, ML); S.editCount = S.sentCount = EDITS.length; saveS(); }
 // 서버와 맞추기: 내 수정 보내기 → 새 자료 받기
 async function mySync(first) {
@@ -110,7 +118,7 @@ async function mySync(first) {
       await myFetchM('/api/edits', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(box) });
       ML.sent = [...(ML.sent || []), ...ML.outbox]; ML.outbox = []; await myPersist();
     }
-    const r = await myFetchM('/api/pkg', { headers: S.etag ? { 'If-None-Match': S.etag } : {} }).catch(e => { if (/아직 올라온/.test(e.message)) return null; throw e; });
+    const r = await myFetchM('/api/pkg', { headers: S.etag && S.blob && PKG ? { 'If-None-Match': S.etag } : {} }).catch(e => { if (/아직 올라온/.test(e.message)) return null; throw e; });
     if (r && r.status === 200) {
       const box = await r.json(); S.blob = box; S.etag = r.headers.get('ETag') || ''; saveS();
       const busy = document.activeElement && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName);
