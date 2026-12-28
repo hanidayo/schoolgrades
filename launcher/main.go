@@ -21,7 +21,7 @@ import (
 //go:embed app.html
 var appHTML []byte
 
-const Version = "1.8"
+const Version = "1.9"
 const Repo = "hanidayo/schoolgrades"
 
 var (
