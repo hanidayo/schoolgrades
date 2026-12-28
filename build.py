@@ -49,11 +49,10 @@ mob = f'''<!DOCTYPE html>
 (ROOT / 'docs' / 'm' / 'index.html').write_text(mob, encoding='utf-8')
 print('docs/m/index.html', len(mob))
 
-# 나만 쓰는 모바일 앱 (M6 서버가 GitHub에서 받아 감: docs/my/index.html)
-mobsrc = r('mobile.js').replace("window.addEventListener('hashchange', () => { if (new URLSearchParams(location.hash.slice(1)).get('k')) boot(); });\nboot();", '')
-assert 'boot();' not in mobsrc.splitlines()[-1]
-my = mob.replace('<title>성적 확인 · 모바일</title>', '<title>성적 확인 · 내 모바일</title>').replace(f"<script>{r('mobile.js')}</script>", f"<script>{mobsrc}</script>\n<script>{r('my.js')}</script>")
-assert "r('my.js')" not in my and 'MY_STORE' in my
+# 나만 쓰는 모바일 (M6 서버가 GitHub에서 받아 감: docs/my/index.html) — PC 프로그램과 같은 화면
+my = html.replace('<title>성적 확인</title>', '<title>성적 확인 · 내 모바일</title>\n<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="성적 확인"><meta name="theme-color" content="#E9ECF6"><meta name="robots" content="noindex"><meta name="referrer" content="no-referrer"><link rel="apple-touch-icon" href="data:image/png;base64,' + ICON + '">', 1)
+my = my.replace('<script id="src-xio">', '<script>const MY_MOBILE = true;</script>\n<script id="src-xio">', 1)
+assert 'MY_MOBILE = true' in my
 (ROOT / 'docs' / 'my').mkdir(parents=True, exist_ok=True)
 (ROOT / 'docs' / 'my' / 'index.html').write_text(my, encoding='utf-8')
 print('docs/my/index.html', len(my))

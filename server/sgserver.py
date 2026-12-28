@@ -42,6 +42,14 @@ os.makedirs(os.path.join(DATA, 'history'), exist_ok=True)
 os.makedirs(WWW, exist_ok=True)
 
 
+def db_version():
+    try:
+        with open(os.path.join(DATA, 'db.v')) as f:
+            return int(f.read().strip() or 0)
+    except Exception:
+        return 0
+
+
 def write_atomic(path, data: bytes):
     tmp = path + '.tmp'
     with open(tmp, 'wb') as f:
@@ -141,6 +149,15 @@ class H(BaseHTTPRequestHandler):
                 info['pkgAt'] = int(os.path.getmtime(pk) * 1000)
             info['edits'] = len(os.listdir(os.path.join(DATA, 'edits')))
             return self.send(200, info)
+        if p in ('/api/db', '/api/db/head'):
+            if not self.authed(): return
+            f = os.path.join(DATA, 'db.json')
+            if not os.path.exists(f):
+                return self.send(200, {'v': 0})
+            if p == '/api/db/head':
+                return self.send(200, {'v': db_version()})
+            with open(f, 'rb') as fh:
+                return self.send(200, fh.read())
         if p == '/api/pkg':
             if not self.authed(): return
             pk = os.path.join(DATA, 'pkg.json')
@@ -166,6 +183,8 @@ class H(BaseHTTPRequestHandler):
         self.send(404, {'error': 'not found'})
 
     def do_PUT(self):
+        if self.path.split('?')[0] == '/api/db':
+            return self.put_db()
         if self.path.split('?')[0] != '/api/pkg':
             return self.send(404, {'error': 'not found'})
         if not self.authed(): return
@@ -185,6 +204,33 @@ class H(BaseHTTPRequestHandler):
                     os.remove(os.path.join(DATA, 'history', old))
             write_atomic(pk, b)
         self.send(200, {'ok': True, 'at': int(time.time() * 1000)})
+
+    def put_db(self):
+        # 자료 통째로 올리기: base(이 기기가 마지막으로 맞춘 판 번호)가 지금 판과 같을 때만 받는다
+        if not self.authed(): return
+        q = self.path.split('?', 1)[1] if '?' in self.path else ''
+        try:
+            base = int(dict(kv.split('=', 1) for kv in q.split('&') if '=' in kv).get('base', '-1'))
+            b = self.body(); box = json.loads(b)
+            if box.get('sg') != 1 or box.get('kind') != 'db' or 'c' not in box:
+                raise ValueError('성적 확인 자료가 아닙니다')
+        except Exception as e:
+            return self.send(400, {'error': str(e)})
+        with LOCK:
+            cur = db_version()
+            if base != cur:
+                return self.send(409, {'error': '다른 기기에서 먼저 바뀌었습니다', 'v': cur})
+            f = os.path.join(DATA, 'db.json')
+            if os.path.exists(f):
+                h = os.path.join(DATA, 'history', 'db-' + time.strftime('%Y%m%d-%H%M%S') + '.json')
+                os.replace(f, h)
+                hs = sorted(x for x in os.listdir(os.path.join(DATA, 'history')) if x.startswith('db-'))
+                for old in hs[:-int(CFG.get('keep_history', 30))]:
+                    os.remove(os.path.join(DATA, 'history', old))
+            v = cur + 1
+            write_atomic(f, json.dumps({'v': v, 'at': int(time.time() * 1000), 'by': box.get('by', ''), 'box': box}, ensure_ascii=False).encode())
+            write_atomic(os.path.join(DATA, 'db.v'), str(v).encode())
+        self.send(200, {'ok': True, 'v': v})
 
     def do_POST(self):
         if self.path.split('?')[0] != '/api/edits':
