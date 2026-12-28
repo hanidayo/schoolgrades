@@ -173,8 +173,9 @@ table.stbl th .thl{display:block}
 table.stbl tfoot tr+tr td{border-top:1px solid #DDE2F0}
 table.stbl tfoot td:nth-child(2){text-align:left;white-space:nowrap}
 
-.cutgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:22px;margin-top:14px}
-@media (max-width:1200px){.cutgrid{grid-template-columns:1fr}}
+.cutgrid{display:grid;grid-template-columns:var(--cg,minmax(0,1fr) minmax(0,1.1fr));gap:22px;margin-top:14px}
+/* 좁은 화면(아이패드 등): 등급 컷과 성취도 비율을 두 줄로 */
+@media (max-width:1500px){.cutgrid{grid-template-columns:1fr;gap:14px}}
 .sub-h{font-size:13px;font-weight:700;color:#3F4666;margin-bottom:8px}.sub-h small{font-weight:400;color:var(--muted);margin-left:6px}
 .cutgrid .cuts{margin-top:0;gap:8px}
 .cut{padding:9px 11px;border-radius:16px}.cut b{font-size:12.5px}.cut .cv{font-size:19px;line-height:1.2}.cut small{font-size:11.5px}

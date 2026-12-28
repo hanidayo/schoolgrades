@@ -301,8 +301,9 @@ table.stbl th .thl{display:block}
 table.stbl tfoot tr+tr td{border-top:1px solid #DDE2F0}
 table.stbl tfoot td:nth-child(2){text-align:left;white-space:nowrap}
 
-.cutgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:22px;margin-top:14px}
-@media (max-width:1200px){.cutgrid{grid-template-columns:1fr}}
+.cutgrid{display:grid;grid-template-columns:var(--cg,minmax(0,1fr) minmax(0,1.1fr));gap:22px;margin-top:14px}
+/* 좁은 화면(아이패드 등): 등급 컷과 성취도 비율을 두 줄로 */
+@media (max-width:1500px){.cutgrid{grid-template-columns:1fr;gap:14px}}
 .sub-h{font-size:13px;font-weight:700;color:#3F4666;margin-bottom:8px}.sub-h small{font-weight:400;color:var(--muted);margin-left:6px}
 .cutgrid .cuts{margin-top:0;gap:8px}
 .cut{padding:9px 11px;border-radius:16px}.cut b{font-size:12.5px}.cut .cv{font-size:19px;line-height:1.2}.cut small{font-size:11.5px}
@@ -1330,7 +1331,7 @@ function renderView() {
       <div class="seg dent">${bases.map(([v, n]) => `<button data-basis="${v}" class="${UI.vBasis === v ? 'on' : ''}">${esc(n)}</button>`).join('')}</div>${denSeg}
 </div>
       <span class="note" style="white-space:nowrap">대상 ${RK.N}명${isExam ? ` / 수강자 ${enrolled}명${missing > 0 ? ` (결시·미입력 ${missing}명)` : ''}` : ''}${enrolled < t.roster.length ? ` · 학적변동 제외 ${t.roster.length - enrolled}명` : ''}${RK.avg != null ? ` · 평균 ${fmt(RK.avg, 1)}` : ''}${isExam ? ' · 참고용' : ''}</span></div>
-      <div class="cutgrid" style="grid-template-columns:${isMiddle() ? '' : 'minmax(0,5fr) '}minmax(0,${LT.length + (AC.minOn ? 1 : 0)}fr)">${isMiddle() ? '' : `<div><div class="sub-h">석차등급 컷${RK.N ? '' : `<span class="warn" style="margin-left:10px;font-weight:700">${esc(bName)} 점수가 입력된 학생이 없습니다.</span>`}</div><div class="achs" style="grid-template-columns:repeat(5,minmax(0,1fr))">${RK.cuts.map(c => `<div class="ac g${c.g}${RK.N ? '' : ' empty'}"><div class="ah2"><b>${c.g}등급</b></div><div class="ap h">${c.min == null ? '–' : fmt(c.min, 2)}</div><div class="an2">${c.n}명</div></div>`).join('')}</div></div>`}
+      <div class="cutgrid" style="--cg:${isMiddle() ? '' : 'minmax(0,5fr) '}minmax(0,${LT.length + (AC.minOn ? 1 : 0)}fr)">${isMiddle() ? '' : `<div><div class="sub-h">석차등급 컷${RK.N ? '' : `<span class="warn" style="margin-left:10px;font-weight:700">${esc(bName)} 점수가 입력된 학생이 없습니다.</span>`}</div><div class="achs" style="grid-template-columns:repeat(5,minmax(0,1fr))">${RK.cuts.map(c => `<div class="ac g${c.g}${RK.N ? '' : ' empty'}"><div class="ah2"><b>${c.g}등급</b></div><div class="ap h">${c.min == null ? '–' : fmt(c.min, 2)}</div><div class="an2">${c.n}명</div></div>`).join('')}</div></div>`}
       <div><div class="sub-h">성취도 비율 <small>${isExam ? (DB.settings.denMode === 'all' ? '수강자 전체 대비' : '응시자 대비') + ' · ' : ''}${isMiddle() ? '중학교 고정 기준 (90·80·70·60)' : `[과목 설정]에서 ${esc(bName)} 분할점수 변경`}</small></div><div class="achs" style="grid-template-columns:repeat(${LT.length + (AC.minOn ? 1 : 0)},minmax(0,1fr))">${achCards}</div></div></div></section>`;
   m.innerHTML = pageHead('전체 성적 조회', `<div class="search" style="width:220px"><input id="vq" placeholder="학번·이름 찾기" value="${esc(UI.vQ)}" autocomplete="off"></div>
       <div class="seg dent">${[['all', '전체'], ...cls.map(c => [String(c), c + '반'])].map(([v, n]) => `<button data-vc="${v}" class="${String(UI.vCls) === v ? 'on' : ''}">${n}</button>`).join('')}</div>`, `${list.length}명 · 제목을 누르면 정렬, 다시 누르면 반대로 · 위 [등급 기준]에서 학기말·시험별 등급을 고를 수 있음 · 이름을 누르면 학생별 조회`)
